@@ -113,6 +113,19 @@
         .sem-barre, .cmp-barre { transition: width .9s ease; }
         .cmp-row { opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
         .cmp-row.cmp-on { opacity: 1; transform: none; }
+        /* Galerie vidéos (Forums, Conférences, Témoignages) : même hauteur pour toutes les vignettes, largeur selon le format (--r = largeur/hauteur) */
+        .galerie { --h: 132px; display: flex; flex-wrap: wrap; gap: 10px; }
+        @media (min-width: 640px)  { .galerie { --h: 170px; gap: 12px; } }
+        @media (min-width: 1024px) { .galerie { --h: 200px; } }
+        .galerie::after { content: ''; flex-grow: 100000; }      /* la dernière ligne ne s'étire pas */
+        .galerie-item { position: relative; display: block; overflow: hidden; border-radius: .9rem; background: linear-gradient(135deg,#047857,#064e3b);
+            aspect-ratio: var(--r); flex: calc(var(--r) * 100) 1 calc(var(--h) * var(--r)); max-width: calc(var(--h) * var(--r) * 1.3); min-width: 0;
+            box-shadow: 0 1px 3px rgba(0,0,0,.18); transition: transform .2s, box-shadow .2s; text-align: left; }
+        .galerie-item:hover, .galerie-item:focus-visible { transform: translateY(-2px) scale(1.015); box-shadow: 0 8px 18px rgba(0,0,0,.25); }
+        .galerie-item img { transition: transform .35s; }
+        .galerie-item:hover img { transform: scale(1.05); }
+        .galerie-item .g-play { opacity: .75; transition: opacity .2s, background .2s; }
+        .galerie-item:hover .g-play, .galerie-item:focus-visible .g-play { opacity: 1; background: rgba(255,255,255,.98); }
     </style>
 </head>
 <body class="bg-gray-50 font-sans h-full flex flex-col">
@@ -1201,19 +1214,19 @@ function groupesVideos(sousOnglet) {
 }
 
 function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
-    const court = videoVerticale(lien); // vidéo verticale : cadre 9:16 plein, sans bandes (comme la FAQ)
+    const court = videoVerticale(lien); // vidéo verticale : vignette 9:16 ; sinon 16:9 (toutes à la même hauteur dans la galerie)
     const el = document.createElement('button');
-    el.className = 'group text-left bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden active:scale-[0.98]' + (court ? ' flex items-center gap-3 p-2.5 w-full' : '');
+    el.className = 'galerie-item group';
+    el.style.setProperty('--r', court ? '0.5625' : '1.7778');
     el.innerHTML =
-        '<div class="relative ' + (court ? 'shrink-0 w-20 aspect-[9/16] rounded-xl overflow-hidden shadow' : 'aspect-video') + ' bg-gradient-to-br from-emerald-700 to-emerald-900">' +
-            vignetteVideoHtml(lien, court) +
-            (nouvelle ? '<span class="absolute top-1.5 left-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
-            (duo ? '<span class="absolute ' + (court ? 'bottom-1.5 left-1.5' : 'top-1.5 right-1.5') + ' z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
-            '<span class="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/30 transition-colors">' +
-                '<span class="' + (court ? 'w-9 h-9' : 'w-11 h-11') + ' rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-lg pl-0.5" aria-hidden="true">▶</span></span>' +
-        '</div>' +
-        '<div class="' + (court ? 'min-w-0 flex-1' : 'p-2.5') + '"><p class="text-xs font-bold text-gray-900 leading-snug line-clamp-2">' + titre + '</p>' +
-        (sous ? '<p class="text-[10px] text-gray-500 mt-0.5 ' + (duo ? 'line-clamp-2' : 'truncate') + '">' + sous + '</p>' : '') + '</div>';
+        vignetteVideoHtml(lien, true).replace('class="', 'class="absolute inset-0 ') +
+        (nouvelle ? '<span class="absolute top-1.5 left-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
+        (duo ? '<span class="absolute top-1.5 right-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
+        '<span class="g-play absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-sm pl-0.5" aria-hidden="true">▶</span>' +
+        '<span class="absolute inset-x-0 bottom-0 z-[5] block px-2 pb-2 pt-8 bg-gradient-to-t from-black/85 via-black/45 to-transparent">' +
+            '<span class="block text-[11px] sm:text-xs font-bold text-white leading-snug ' + (court ? 'line-clamp-3' : 'line-clamp-2') + '">' + titre + '</span>' +
+            (sous ? '<span class="block text-[10px] text-white/80 mt-0.5 ' + (court || duo ? 'line-clamp-2' : 'truncate') + '">' + sous + '</span>' : '') +
+        '</span>';
     // titreComplet : pour un duo entre écoles différentes, la carte n'affiche que l'élève de l'école, la fenêtre de lecture cite les deux
     chargerVignettesVimeo(el);
     el.setAttribute('aria-label', 'Lire : ' + (titreComplet || titre));
@@ -1337,10 +1350,10 @@ function rendreVideos() {
     groupes.forEach(g => {
         const h = document.createElement('h3');
         h.className = 'text-[11px] font-black uppercase tracking-widest text-emerald-800 mt-5 mb-2 flex items-center gap-2';
-        h.innerHTML = g.titre + '<span class="flex-1 border-t border-emerald-200"></span>';
+        h.innerHTML = g.titre + '<span class="normal-case tracking-normal font-semibold text-emerald-700/80 whitespace-nowrap">- ' + g.videos.length + (g.videos.length > 1 ? ' vidéos' : ' vidéo') + '</span><span class="flex-1 border-t border-emerald-200"></span>';
         cont.appendChild(h);
         const grid = document.createElement('div');
-        grid.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 items-start';
+        grid.className = 'galerie';
         g.videos.forEach(v => grid.appendChild(carteVideo(v.titre, v.sous, v.lien, v.nouvelle, v.duo, v.titreComplet)));
         cont.appendChild(grid);
     });
