@@ -18,6 +18,10 @@ def safe_isnan(val):
 def safe_str(val):
     return "" if pd.isna(val) else str(val).strip()
 
+def est_oui(val):
+    """Colonnes facultatives « Video_verticale » / « Verticale » : « oui » (ou o, x, vrai, 1, vertical) = vidéo filmée en vertical."""
+    return re.match(r'\s*(oui|o|x|vrai|true|1|vertical)\b', safe_str(val), re.I) is not None
+
 DATES_INVALIDES = []   # valeurs de « Date_ajout » illisibles, signalées par le contrôle qualité
 
 def date_iso(val):
@@ -38,7 +42,8 @@ def date_iso(val):
 VIDEOS_PROBLEMES = []   # lignes de l'onglet « Videos » inutilisables, signalées par le contrôle qualité
 
 def lire_videos(chemin):
-    """Onglet facultatif « Videos » (forums, conférences, FAQ…) : colonnes Categorie, Titre, Lien, Date_ajout.
+    """Onglet facultatif « Videos » (forums, conférences, FAQ…) : colonnes Categorie, Titre, Lien, Date_ajout
+    et, facultative, Verticale (« oui » si la vidéo est filmée en vertical : miniature 9:16 sur le site).
     Retourne la liste des vidéos valides, ou None si l'onglet n'existe pas (le site garde alors sa liste de secours)."""
     try:
         df = pd.read_excel(chemin, sheet_name="Videos")
@@ -57,7 +62,10 @@ def lire_videos(chemin):
         if not (cat and titre and lien):
             VIDEOS_PROBLEMES.append((f"Ligne {n} ignorée : Categorie, Titre et Lien sont tous les trois obligatoires", [f"{cat or '?'} | {titre[:40] or '?'} | {lien[:30] or '?'}"]))
             continue
-        videos.append({"categorie": cat, "titre": titre, "lien": lien, "date_ajout": date_iso(ligne.get("Date_ajout")), "_ligne": n})
+        v = {"categorie": cat, "titre": titre, "lien": lien, "date_ajout": date_iso(ligne.get("Date_ajout")), "_ligne": n}
+        if est_oui(ligne.get("Verticale")):
+            v["verticale"] = "oui"
+        videos.append(v)
     return videos
 
 def liste_mots_cles(val):
@@ -257,6 +265,12 @@ def controle_qualite(donnees_web, hors_carte, stats, videos=None):
     groupe("Date_ajout renseignée mais pas de lien vidéo",
            [f"{ident(a)} → {ec}" for ec, a in tous if a.get('date_ajout') and not a.get('lien_video')])
 
+    # ---------- Vidéos verticales (colonne facultative « Video_verticale ») ----------
+    groupe("Video_verticale renseignée mais pas de lien vidéo",
+           [f"{ident(a)} → {ec}" for ec, a in tous if a.get('video_verticale') and not a.get('lien_video')])
+    groupe("Video_verticale sur un lien qui n'est pas YouTube (ignorée : seules les miniatures YouTube passent en vertical)",
+           [f"{ident(a)} → {ec}" for ec, a in tous if a.get('video_verticale') and a.get('lien_video') and 'youtu' not in a['lien_video'].lower()])
+
     # ---------- Onglet « Videos » (forums, conférences, FAQ…) ----------
     if videos is None:
         avert.append(("Onglet « Videos » absent ou incomplet : le site utilise la liste de vidéos intégrée à index.html", []))
@@ -274,6 +288,8 @@ def controle_qualite(donnees_web, hors_carte, stats, videos=None):
                [f"lignes {', '.join(map(str, l))} : {k[:40]}" for k, l in vus_liens.items() if len(l) > 1])
         groupe("Date_ajout dans le futur (onglet Videos)",
                [f"ligne {v['_ligne']} ({v['date_ajout']})" for v in videos if v['date_ajout'] > demain])
+        groupe("Verticale sur un lien qui n'est pas YouTube (ignorée : seules les miniatures YouTube passent en vertical)",
+               [f"ligne {v['_ligne']} : {v['lien'][:40]}" for v in videos if v.get('verticale') and 'youtu' not in v['lien'].lower()])
 
     # ---------- Confidentialité ----------
     n_noms = sum(1 for e in donnees_web for a in e['anciens'] if a.get('nom'))
@@ -320,7 +336,7 @@ if 'Nom' in eleves_BCPST.columns and 'NOM' not in eleves_BCPST.columns:
 if 'Nom' in eleves_TB.columns and 'NOM' not in eleves_TB.columns:
     eleves_TB = eleves_TB.rename(columns={'Nom': 'NOM'})
 
-for col in ['Lien_Video', 'Lien_Fiche_Poste', 'Fonctionnaire']:
+for col in ['Lien_Video', 'Lien_Fiche_Poste', 'Fonctionnaire', 'Video_verticale']:
     if col not in eleves_BCPST.columns: eleves_BCPST[col] = ""
     if col not in eleves_TB.columns:    eleves_TB[col]    = ""
 
@@ -360,7 +376,7 @@ for _, ecole in ecoles.iterrows():
     eleves_ecole  = eleves[eleves['École intégrée'].map(norm) == norm(nom_ecole)]
     liste_anciens = []
     for _, eleve in eleves_ecole.iterrows():
-        liste_anciens.append({
+        ancien = {
             # Confidentialité : data.js est PUBLIC -> jamais le nom de famille complet, seulement l'initiale
             "prenom":           safe_str(eleve.get('Prénom')) or "Inconnu",
             "initiale_nom":     safe_str(eleve.get('NOM'))[:1].upper(),   # calculée depuis le nom (indépendante de la colonne B)
@@ -372,7 +388,10 @@ for _, ecole in ecoles.iterrows():
             "fonctionnaire":    safe_str(eleve.get('Fonctionnaire')),
             "apres_ecole":      safe_str(eleve.get("Après l'école")),
             "cinq_demi":        safe_str(eleve.get('CinqDemi')).lower().startswith('oui'),
-        })
+        }
+        if est_oui(eleve.get('Video_verticale')):     # facultatif : miniature verticale (9:16) pour une vidéo filmée en vertical
+            ancien["video_verticale"] = "oui"
+        liste_anciens.append(ancien)
 
     # Sélectivité
     ecole_stats = stats.get(nom_ecole, {})
@@ -419,6 +438,8 @@ for _, el in eleves.iterrows():
             d.update({"prenom": safe_str(el.get('Prénom')) or "Inconnu", "initiale_nom": safe_str(el.get('NOM'))[:1].upper(),
                       "fonctionnaire": safe_str(el.get('Fonctionnaire')), "lien_video": safe_str(el.get('Lien_Video')),
                       "lien_fiche_poste": safe_str(el.get('Lien_Fiche_Poste')), "apres_ecole": safe_str(el.get("Après l'école"))})
+            if est_oui(el.get('Video_verticale')):
+                d["video_verticale"] = "oui"
         hors_carte.append(d)
 connus = {norm(e['nom']) for e in donnees_web} | set(hors_noms)
 inconnus = sorted({safe_str(v) for v in eleves['École intégrée'] if norm(v) not in connus})

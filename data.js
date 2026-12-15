@@ -52,7 +52,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Julien",
@@ -293,7 +294,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Ines",
@@ -305,7 +307,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Léna",
@@ -317,7 +320,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Laurine",
@@ -590,7 +594,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Arthur",
@@ -794,7 +799,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Marion",
@@ -867,7 +873,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Lola",
@@ -1723,7 +1730,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Jean",
@@ -1747,7 +1755,8 @@ const ecolesData = [
                 "lien_fiche_poste": "https://eekez.github.io/chesnoy-orientation/fiches/ficheLaureenM.pdf",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Quentin",
@@ -1857,7 +1866,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Blandine",
@@ -1869,7 +1879,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Alexandre",
@@ -2049,7 +2060,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "Conseiller technique grande culture",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Julien",
@@ -2531,7 +2543,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Vanessa",
@@ -2543,7 +2556,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Ingrid",
@@ -3461,7 +3475,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Morgane",
@@ -3473,7 +3488,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Thomas",
@@ -3725,7 +3741,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Éva",
@@ -3843,7 +3860,8 @@ const ecolesData = [
                 "lien_fiche_poste": "https://eekez.github.io/chesnoy-orientation/fiches/ficheAntoineR.pdf",
                 "fonctionnaire": "",
                 "apres_ecole": "Ingénieur en institut de Recherche",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Corentin",
@@ -4277,7 +4295,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Arthur",
@@ -5038,7 +5057,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": true
+                "cinq_demi": true,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Claire",
@@ -6028,7 +6048,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Grégoire",
@@ -6579,7 +6600,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Cléa",
@@ -6591,7 +6613,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Mélanie",
@@ -6831,7 +6854,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Maëla",
@@ -7614,7 +7638,8 @@ const videosData = [
         "categorie": "FAQ",
         "titre": "Une junior entreprise, c'est quoi ?",
         "lien": "https://youtube.com/shorts/fBvH16F76kg?feature=share",
-        "date_ajout": "2026-11-13"
+        "date_ajout": "2026-11-13",
+        "verticale": "oui"
     },
     {
         "categorie": "Conférence Agreenium",
@@ -7650,7 +7675,8 @@ const videosData = [
         "categorie": "Forums des Anciens 2026",
         "titre": "Être vétérinaire",
         "lien": "https://youtu.be/H0o8ITLY4lM",
-        "date_ajout": "2026-11-10"
+        "date_ajout": "2026-11-10",
+        "verticale": "oui"
     },
     {
         "categorie": "Webinaires écoles 2026/2027",
@@ -7662,6 +7688,7 @@ const videosData = [
         "categorie": "FAQ",
         "titre": "Un projet ERASMUS en école, c'est possible ?",
         "lien": "https://youtu.be/iRXaGdWxaJg",
-        "date_ajout": "2026-12-15"
+        "date_ajout": "2026-12-15",
+        "verticale": "oui"
     }
 ];
