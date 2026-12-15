@@ -2972,7 +2972,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "Vétérinaire",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             },
             {
                 "prenom": "Andréa",
@@ -2984,7 +2985,8 @@ const ecolesData = [
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "Vétérinaire",
-                "cinq_demi": false
+                "cinq_demi": false,
+                "video_verticale": "oui"
             }
         ]
     },
