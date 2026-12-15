@@ -585,8 +585,8 @@ const ecolesData = [
                 "initiale_nom": "D",
                 "annee": 2025,
                 "classe": "BCPST",
-                "lien_video": "",
-                "date_ajout": "",
+                "lien_video": "https://youtube.com/shorts/iiV7dDJYlpU?feature=share",
+                "date_ajout": "2026-12-15",
                 "lien_fiche_poste": "",
                 "fonctionnaire": "",
                 "apres_ecole": "",
@@ -7657,5 +7657,11 @@ const videosData = [
         "titre": "Intégrer Bordeaux Sciences Agro",
         "lien": "https://vimeo.com/1245438461/ba4bccc0b9?share=copy&fl=cl&fe=ci",
         "date_ajout": "2026-11-17"
+    },
+    {
+        "categorie": "FAQ",
+        "titre": "Un projet ERASMUS en école, c'est possible ?",
+        "lien": "https://youtu.be/iRXaGdWxaJg",
+        "date_ajout": "2026-12-15"
     }
 ];
