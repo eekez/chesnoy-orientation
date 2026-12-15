@@ -394,7 +394,7 @@ function grouperVideos(liste) {
         if (!v || !v.lien || !v.titre) return;
         let g = groupes.find(x => x.categorie === v.categorie);
         if (!g) { g = { categorie: v.categorie, videos: [] }; groupes.push(g); }
-        g.videos.push({ titre: v.titre, lien: v.lien, date: v.date_ajout || '', format: v.format || '' });
+        g.videos.push({ titre: v.titre, lien: v.lien, date: v.date_ajout || '', verticale: v.verticale || '' });
     });
     return groupes;
 }
@@ -413,13 +413,20 @@ const VIDEOS_CATEGORISEES = trierCategoriesParAnnee((typeof videosData !== 'unde
 
 // Vidéos filmées en vertical (9:16). Un lien /shorts/ est reconnu seul, mais YouTube ne classe en short que les vidéos de
 // moins de 3 minutes : une vidéo verticale plus longue (lien youtu.be/… ou watch?v=…) doit être ajoutée ici, par son identifiant
-// (les 11 caractères du lien), ou porter « vertical » dans la colonne facultative « Format » de l'onglet « Videos ».
+// (les 11 caractères du lien), ou être marquée « oui » dans l'Excel : colonne « Video_verticale » des onglets Elèves_BCPST et
+// Elèves_TB (témoignages), colonne « Verticale » de l'onglet « Videos » (forums, conférences, FAQ).
 const VIDEOS_VERTICALES = new Set([
     'iRXaGdWxaJg'   // FAQ : Un projet ERASMUS en école, c'est possible ?
 ]);
-(VIDEOS_CATEGORISEES || []).forEach(g => g.videos.forEach(v => {
-    if (/vertical|9[:/x]16|short/i.test(v.format || '')) { const id = extraireIdYoutube(v.lien); if (id) VIDEOS_VERTICALES.add(id); }
-}));
+const estOui = x => /^\s*(oui|o|x|vrai|true|1|vertical)\b/i.test((x == null ? '' : x).toString());
+function marquerVerticale(lien, drapeau) {
+    if (!estOui(drapeau)) return;
+    const id = extraireIdYoutube(lien);
+    if (id) VIDEOS_VERTICALES.add(id);
+}
+(VIDEOS_CATEGORISEES || []).forEach(g => g.videos.forEach(v => marquerVerticale(v.lien, v.verticale)));
+(typeof ecolesData !== 'undefined' ? ecolesData : []).forEach(e => (e.anciens || []).forEach(a => marquerVerticale(a.lien_video, a.video_verticale)));
+(typeof etudiantsHorsCarte !== 'undefined' ? etudiantsHorsCarte : []).forEach(a => marquerVerticale(a.lien_video, a.video_verticale));
 function videoVerticale(lien) {
     return /\/shorts\//.test(lien || '') || VIDEOS_VERTICALES.has(extraireIdYoutube(lien));
 }
@@ -1194,11 +1201,12 @@ function groupesVideos(sousOnglet) {
 }
 
 function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
+    const court = videoVerticale(lien); // vidéo verticale : cadre 9:16 plein, sans bandes (comme la FAQ)
     const el = document.createElement('button');
     el.className = 'group text-left bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden active:scale-[0.98]';
     el.innerHTML =
-        '<div class="relative aspect-video bg-gradient-to-br from-emerald-700 to-emerald-900">' +
-            vignetteVideoHtml(lien) +
+        '<div class="relative ' + (court ? 'aspect-[9/16]' : 'aspect-video') + ' bg-gradient-to-br from-emerald-700 to-emerald-900">' +
+            vignetteVideoHtml(lien, court) +
             (nouvelle ? '<span class="absolute top-1.5 left-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
             (duo ? '<span class="absolute top-1.5 right-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
             '<span class="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/30 transition-colors">' +
@@ -1332,7 +1340,7 @@ function rendreVideos() {
         h.innerHTML = g.titre + '<span class="flex-1 border-t border-emerald-200"></span>';
         cont.appendChild(h);
         const grid = document.createElement('div');
-        grid.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3';
+        grid.className = 'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 items-start';
         g.videos.forEach(v => grid.appendChild(carteVideo(v.titre, v.sous, v.lien, v.nouvelle, v.duo, v.titreComplet)));
         cont.appendChild(grid);
     });
