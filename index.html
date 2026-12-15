@@ -1203,16 +1203,16 @@ function groupesVideos(sousOnglet) {
 function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
     const court = videoVerticale(lien); // vidéo verticale : cadre 9:16 plein, sans bandes (comme la FAQ)
     const el = document.createElement('button');
-    el.className = 'group text-left bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden active:scale-[0.98]';
+    el.className = 'group text-left bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all overflow-hidden active:scale-[0.98]' + (court ? ' flex items-center gap-3 p-2.5 w-full' : '');
     el.innerHTML =
-        '<div class="relative ' + (court ? 'aspect-[9/16]' : 'aspect-video') + ' bg-gradient-to-br from-emerald-700 to-emerald-900">' +
+        '<div class="relative ' + (court ? 'shrink-0 w-20 aspect-[9/16] rounded-xl overflow-hidden shadow' : 'aspect-video') + ' bg-gradient-to-br from-emerald-700 to-emerald-900">' +
             vignetteVideoHtml(lien, court) +
             (nouvelle ? '<span class="absolute top-1.5 left-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
-            (duo ? '<span class="absolute top-1.5 right-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
+            (duo ? '<span class="absolute ' + (court ? 'bottom-1.5 left-1.5' : 'top-1.5 right-1.5') + ' z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
             '<span class="absolute inset-0 flex items-center justify-center bg-black/10 group-hover:bg-black/30 transition-colors">' +
-                '<span class="w-11 h-11 rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-lg pl-0.5" aria-hidden="true">▶</span></span>' +
+                '<span class="' + (court ? 'w-9 h-9' : 'w-11 h-11') + ' rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-lg pl-0.5" aria-hidden="true">▶</span></span>' +
         '</div>' +
-        '<div class="p-2.5"><p class="text-xs font-bold text-gray-900 leading-snug line-clamp-2">' + titre + '</p>' +
+        '<div class="' + (court ? 'min-w-0 flex-1' : 'p-2.5') + '"><p class="text-xs font-bold text-gray-900 leading-snug line-clamp-2">' + titre + '</p>' +
         (sous ? '<p class="text-[10px] text-gray-500 mt-0.5 ' + (duo ? 'line-clamp-2' : 'truncate') + '">' + sous + '</p>' : '') + '</div>';
     // titreComplet : pour un duo entre écoles différentes, la carte n'affiche que l'élève de l'école, la fenêtre de lecture cite les deux
     chargerVignettesVimeo(el);
