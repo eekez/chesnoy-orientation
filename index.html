@@ -411,6 +411,19 @@ function trierCategoriesParAnnee(groupes) {
 }
 const VIDEOS_CATEGORISEES = trierCategoriesParAnnee((typeof videosData !== 'undefined') ? grouperVideos(videosData) : VIDEOS_DE_SECOURS);
 
+// Vidéos filmées en vertical (9:16). Un lien /shorts/ est reconnu seul, mais YouTube ne classe en short que les vidéos de
+// moins de 3 minutes : une vidéo verticale plus longue (lien youtu.be/… ou watch?v=…) doit être ajoutée ici, par son identifiant
+// (les 11 caractères du lien), ou porter « vertical » dans la colonne facultative « Format » de l'onglet « Videos ».
+const VIDEOS_VERTICALES = new Set([
+    'iRXaGdWxaJg'   // FAQ : Un projet ERASMUS en école, c'est possible ?
+]);
+(VIDEOS_CATEGORISEES || []).forEach(g => g.videos.forEach(v => {
+    if (/vertical|9[:/x]16|short/i.test(v.format || '')) { const id = extraireIdYoutube(v.lien); if (id) VIDEOS_VERTICALES.add(id); }
+}));
+function videoVerticale(lien) {
+    return /\/shorts\//.test(lien || '') || VIDEOS_VERTICALES.has(extraireIdYoutube(lien));
+}
+
 const typeColors = {
     "Agro":             "#059669",
     "Véto":             "#2563eb",
@@ -1176,7 +1189,7 @@ function rubriqueVideo(categorie, titre) {
 function groupesVideos(sousOnglet) {
     return VIDEOS_CATEGORISEES
         .map(c => ({ titre: c.categorie, videos: c.videos.filter(v => rubriqueVideo(c.categorie, v.titre) === sousOnglet.id)
-                                                   .map(v => ({ titre: v.titre, sous: '', lien: v.lien, format: v.format, nouvelle: estRecente(v.date) })) }))
+                                                   .map(v => ({ titre: v.titre, sous: '', lien: v.lien, nouvelle: estRecente(v.date) })) }))
         .filter(g => g.videos.length);
 }
 
@@ -1210,24 +1223,17 @@ function rendreFaq(groupes, cont) {
         '<span class="min-w-0 text-left"><span class="block text-[10px] font-black uppercase tracking-widest text-emerald-700 mb-0.5">Question' + (nouvelle ? ' <span class="ml-1 align-middle text-[9px] px-1.5 py-0.5 rounded-full bg-red-600 text-white tracking-wider">Nouveau</span>' : '') + '</span>' +
         '<span class="block text-base md:text-lg font-extrabold text-emerald-950 leading-snug">' + titre + '</span></span>';
     const reponse = (v) => {
-        const court = /\/shorts\//.test(v.lien) || /vertical|9[:/x]16|short/i.test(v.format || '');
+        const court = videoVerticale(v.lien);
         const b = document.createElement('button');
         b.className = 'group flex items-center gap-4 p-4 text-left w-full hover:bg-amber-50/60 transition-colors active:scale-[0.99]';
         b.setAttribute('aria-label', 'Voir la réponse en vidéo : ' + v.titre.replace(/"/g, '&quot;'));
         b.innerHTML =
             '<span class="relative shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-900 shadow ' + (court ? 'w-20 aspect-[9/16]' : 'w-40 aspect-video') + '">' +
-                vignetteVideoHtml(v.lien) +
+                vignetteVideoHtml(v.lien, true) +
                 '<span class="absolute inset-0 flex items-center justify-center bg-black/15 group-hover:bg-black/30 transition-colors"><span class="w-9 h-9 rounded-full bg-white/90 text-red-600 flex items-center justify-center pl-0.5 shadow" aria-hidden="true">▶</span></span></span>' +
             '<span class="min-w-0"><span class="block text-[10px] font-black uppercase tracking-widest text-amber-600 mb-0.5">Réponse</span>' +
             '<span class="block text-sm font-bold text-gray-800">Voir la réponse en vidéo</span></span>';
         chargerVignettesVimeo(b);
-        const idYt = extraireIdYoutube(v.lien);
-        if (!court && idYt) ytEstVertical(idYt).then(vertical => {
-            if (!vertical) return;
-            const vig = b.firstElementChild;
-            vig.classList.remove('w-40', 'aspect-video');
-            vig.classList.add('w-20', 'aspect-[9/16]');
-        });
         b.onclick = () => ouvrirModalGlobale(v.lien, v.titre);
         return b;
     };
@@ -2372,41 +2378,16 @@ function infosLecteur(lien) {
 }
 // Vignette : YouTube la fournit directement ; pour Vimeo on la demande à l'API oEmbed (sans clé), sinon le fond vert reste.
 const cacheVignettesVimeo = new Map();
-function vignetteVideoHtml(lien) {
+// seule = true : le cadre est déjà au bon format (FAQ), on renvoie l'image seule.
+// Sinon, pour une vidéo verticale, l'image est rognée en 9:16 et centrée dans le cadre 16:9 de la carte.
+function vignetteVideoHtml(lien, seule) {
     const yt = extraireIdYoutube(lien);
-    if (yt) return '<img src="https://i.ytimg.com/vi/' + yt + '/hqdefault.jpg" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.remove()">';
+    if (yt) {
+        const img = '<img src="https://i.ytimg.com/vi/' + yt + '/hqdefault.jpg" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.remove()">';
+        return (!seule && videoVerticale(lien)) ? '<span class="block h-full mx-auto aspect-[9/16] overflow-hidden">' + img + '</span>' : img;
+    }
     const vm = extraireVimeo(lien);
     return vm ? '<img data-vimeo="' + vm.id + (vm.h ? '/' + vm.h : '') + '" alt="" class="w-full h-full object-cover hidden">' : '';
-}
-// Format vertical : un lien /shorts/ l'est d'office, mais YouTube ne classe en short que les vidéos de moins de 3 minutes.
-// Pour les autres (lien youtu.be ou watch?v=), on regarde la miniature : une vidéo verticale y est encadrée de deux bandes noires.
-// Si le navigateur refuse la lecture des pixels, on garde simplement le format paysage.
-const cacheVerticalYt = new Map();
-function ytEstVertical(id) {
-    if (!cacheVerticalYt.has(id)) cacheVerticalYt.set(id, new Promise(resolve => {
-        const im = new Image();
-        im.crossOrigin = 'anonymous';
-        im.onload = () => {
-            try {
-                const W = 60, H = 45, c = document.createElement('canvas');
-                c.width = W; c.height = H;
-                const ctx = c.getContext('2d', { willReadFrequently: true });
-                ctx.drawImage(im, 0, 0, W, H);
-                const d = ctx.getImageData(0, 0, W, H).data;
-                const bande = Math.round(W * 0.22);   // une vidéo 9:16 laisse ~29 % de noir de chaque côté
-                let maxBords = 0, sommeCentre = 0, nCentre = 0;
-                for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-                    const i = (y * W + x) * 4, l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                    if (x < bande || x >= W - bande) maxBords = Math.max(maxBords, l);
-                    else { sommeCentre += l; nCentre++; }
-                }
-                resolve(maxBords < 20 && sommeCentre / nCentre > 15);
-            } catch (e) { resolve(false); }
-        };
-        im.onerror = () => resolve(false);
-        im.src = 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg';
-    }));
-    return cacheVerticalYt.get(id);
 }
 function chargerVignettesVimeo(racine) {
     racine.querySelectorAll('img[data-vimeo]').forEach(img => {
