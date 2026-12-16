@@ -14,6 +14,9 @@
     <script>if (/(^|[?&])mode=jpo(&|$)/.test(location.search)) document.documentElement.classList.add('jpo');</script>
     <meta name="description" content="Découvrez les parcours et écoles intégrées par les anciens étudiants des filières BCPST et TB du lycée agricole Le Chesnoy.">
 
+    <link rel="preconnect" href="https://cdn.tailwindcss.com" crossorigin>
+    <link rel="preconnect" href="https://unpkg.com" crossorigin>
+    <link rel="dns-prefetch" href="https://i.ytimg.com">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
@@ -126,6 +129,19 @@
         .galerie-item:hover img { transform: scale(1.05); }
         .galerie-item .g-play { opacity: .75; transition: opacity .2s, background .2s; }
         .galerie-item:hover .g-play, .galerie-item:focus-visible .g-play { opacity: 1; background: rgba(255,255,255,.98); }
+
+        /* ===== Confort d'usage : hauteur d'écran mobile, focus clavier, mouvement réduit, contraste, barre du bas ===== */
+        @supports (height: 100dvh) { html, body { height: 100dvh; } }              /* la barre d'adresse mobile ne masque plus le bas de la page */
+        :focus-visible { outline: 3px solid #065f46; outline-offset: 2px; }
+        header :focus-visible, .bg-emerald-900 :focus-visible, .bg-emerald-950 :focus-visible, #global-video-modal :focus-visible { outline-color: #fbbf24; }
+        html .text-gray-400 { color: #6b7280; }                                      /* contraste 4,8:1 sur fond blanc (gray-400 : 2,5:1) */
+        html #auth-screen .text-gray-400 { color: #d1d5db; }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+            .galerie-item:hover, .galerie-item:focus-visible, .galerie-item:hover img { transform: none; }
+        }
+        @media (max-width: 767px) { html:not(.jpo) nav[role="tablist"] { display: none; } }   /* sur mobile : barre d'onglets en bas */
+        html.jpo #bottom-nav, html.jpo #bas-plus-menu { display: none !important; }
     </style>
 </head>
 <body class="bg-gray-50 font-sans h-full flex flex-col">
@@ -315,7 +331,7 @@
 <section id="tab-videos" class="hidden flex-1 overflow-y-auto bg-gray-50">
     <div class="max-w-6xl mx-auto p-4 md:p-6">
         <h2 class="text-lg font-extrabold text-emerald-950">🎬 Vidéos</h2>
-        <div id="video-subtabs" class="flex flex-nowrap gap-1.5 sm:gap-2 mb-4 pb-1 overflow-x-auto"></div>
+        <div id="video-subtabs" role="group" aria-label="Catégories de vidéos" class="flex flex-nowrap gap-1.5 sm:gap-2 mb-4 pb-1 overflow-x-auto"></div>
         <div id="video-grid"></div>
     </div>
 </section>
@@ -327,20 +343,43 @@
 </section>
 <section id="tab-stats" class="hidden flex-1 overflow-y-auto bg-gray-50">
     <div id="stats-content" class="max-w-5xl mx-auto p-4 md:p-6"></div>
-</section><div id="global-video-modal" class="hidden fixed inset-0 z-[9999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 md:p-10"
-     role="dialog" aria-modal="true" aria-labelledby="global-video-title-text">
-    <div class="w-full max-w-4xl bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col border border-gray-700">
-        <div class="flex justify-between items-center p-4 bg-emerald-900 text-white">
-            <h3 id="global-video-title" class="font-bold text-sm md:text-base tracking-wide flex items-center">
-                <span class="text-red-400 animate-pulse mr-2" aria-hidden="true">●</span>
-                <span id="global-video-title-text">Titre</span>
+</section><nav id="bottom-nav" class="md:hidden shrink-0 bg-white border-t border-gray-200 flex" aria-label="Navigation principale" style="padding-bottom: env(safe-area-inset-bottom, 0px)">
+    <button type="button" data-bas="accueil" onclick="changerOnglet('accueil')" class="flex-1 relative flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 min-h-[3.5rem] text-[10px] font-bold border-t-4 border-transparent text-gray-600"><span class="text-xl leading-none" aria-hidden="true">🏠</span><span>Accueil</span></button>
+    <button type="button" data-bas="carte" onclick="changerOnglet('carte')" class="flex-1 relative flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 min-h-[3.5rem] text-[10px] font-bold border-t-4 border-transparent text-gray-600"><span class="text-xl leading-none" aria-hidden="true">🗺</span><span>Carte</span></button>
+    <button type="button" data-bas="ecoles" onclick="changerOnglet('ecoles')" class="flex-1 relative flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 min-h-[3.5rem] text-[10px] font-bold border-t-4 border-transparent text-gray-600"><span class="text-xl leading-none" aria-hidden="true">🏫</span><span>Écoles</span></button>
+    <button type="button" data-bas="videos" onclick="changerOnglet('videos')" class="flex-1 relative flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 min-h-[3.5rem] text-[10px] font-bold border-t-4 border-transparent text-gray-600"><span class="text-xl leading-none" aria-hidden="true">🎬</span><span>Vidéos</span><span id="badge-videos-bas" class="hidden absolute top-1 left-1/2 ml-2 items-center justify-center min-w-[1rem] h-4 px-1 rounded-full bg-red-600 text-white text-[10px] font-black"></span></button>
+    <button type="button" id="bas-plus" aria-haspopup="true" aria-expanded="false" aria-controls="bas-plus-menu" class="flex-1 relative flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 min-h-[3.5rem] text-[10px] font-bold border-t-4 border-transparent text-gray-600"><span class="text-xl leading-none" aria-hidden="true">⋯</span><span>Plus</span></button>
+</nav>
+<div id="bas-plus-menu" class="hidden md:hidden fixed right-2 z-[9500] w-56 bg-white rounded-2xl shadow-2xl border border-gray-200 p-1.5" style="bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px))">
+    <button type="button" data-plus="promos" onclick="changerOnglet('promos')" class="w-full flex items-center gap-3 text-left text-sm font-bold text-gray-800 px-3 py-3 rounded-xl hover:bg-emerald-50"><span aria-hidden="true">🎓</span>Promotions</button>
+    <button type="button" data-plus="concours" onclick="changerOnglet('concours')" class="w-full flex items-center gap-3 text-left text-sm font-bold text-gray-800 px-3 py-3 rounded-xl hover:bg-emerald-50"><span aria-hidden="true">🏆</span>Concours</button>
+    <button type="button" data-plus="fiches" onclick="changerOnglet('fiches')" class="w-full flex items-center gap-3 text-left text-sm font-bold text-gray-800 px-3 py-3 rounded-xl hover:bg-emerald-50"><span aria-hidden="true">📄</span>Fiches de poste</button>
+    <button type="button" data-plus="stats" onclick="changerOnglet('stats')" class="w-full flex items-center gap-3 text-left text-sm font-bold text-gray-800 px-3 py-3 rounded-xl hover:bg-emerald-50"><span aria-hidden="true">📊</span>Statistiques</button>
+</div>
+<div id="global-video-modal" class="hidden fixed inset-0 z-[9999] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 md:p-10"
+     role="dialog" aria-modal="true" aria-labelledby="global-video-title-text" tabindex="-1">
+    <div id="gv-card" class="w-full max-w-4xl max-h-full bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col border border-gray-700">
+        <div class="flex justify-between items-center gap-3 p-3 md:p-4 bg-emerald-900 text-white shrink-0">
+            <h3 id="global-video-title" class="font-bold text-sm md:text-base tracking-wide flex items-center min-w-0">
+                <span class="text-red-400 animate-pulse mr-2 shrink-0" aria-hidden="true">●</span>
+                <span id="global-video-title-text" class="truncate">Titre</span>
             </h3>
-            <button onclick="fermerModalGlobale()" aria-label="Fermer la vidéo"
-                    class="text-white hover:text-amber-400 text-2xl leading-none font-bold transition-colors">&times;</button>
+            <button id="gv-close" type="button" onclick="fermerModalGlobale()" aria-label="Fermer la vidéo"
+                    class="shrink-0 text-white hover:text-amber-400 text-2xl leading-none font-bold transition-colors px-3 min-h-[2.5rem]">&times;</button>
         </div>
-        <div class="aspect-video w-full bg-black">
-            <iframe id="global-video-player" class="w-full h-full" src="" frameborder="0"
-                    allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="Conférence ou forum d'anciens"></iframe>
+        <div id="gv-stage" class="w-full bg-black flex justify-center shrink-0">
+            <div id="gv-frame" style="aspect-ratio:16/9;width:100%">
+                <iframe id="global-video-player" class="w-full h-full" src="" frameborder="0"
+                        allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen title="Vidéo"></iframe>
+            </div>
+        </div>
+        <div id="gv-bar" class="items-center gap-2 px-2 py-2 bg-emerald-950 text-white text-xs shrink-0" style="display:none">
+            <button id="gv-prev" type="button" onclick="lectureVoisine(-1)" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 font-bold disabled:opacity-35 disabled:cursor-default min-h-[2.5rem] whitespace-nowrap"><span aria-hidden="true">‹</span> Précédente</button>
+            <span id="gv-pos" class="flex-1 text-center font-semibold text-emerald-100" aria-live="polite"></span>
+            <button id="gv-next" type="button" onclick="lectureVoisine(1)" class="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 font-bold disabled:opacity-35 disabled:cursor-default min-h-[2.5rem] whitespace-nowrap">Suivante <span aria-hidden="true">›</span></button>
+        </div>
+        <div id="gv-ecole" class="px-3 py-2 bg-emerald-50 border-t border-emerald-100 shrink-0" style="display:none">
+            <button id="gv-carte" type="button" class="text-xs font-bold text-emerald-800 hover:underline flex items-center gap-1.5 min-h-[2rem] text-left"><span aria-hidden="true">📍</span><span id="gv-carte-txt">Voir l'école sur la carte</span></button>
         </div>
     </div>
 </div>
@@ -777,6 +816,42 @@ function rendreAccueil() {
     majBlocInstaller();
 }
 
+// ---------- Barre d'onglets du bas (mobile) ----------
+const BAS_PRINCIPAUX = ['accueil', 'carte', 'ecoles', 'videos'];
+function fermerPlus() {
+    document.getElementById('bas-plus-menu').classList.add('hidden');
+    document.getElementById('bas-plus').setAttribute('aria-expanded', 'false');
+}
+function majNavBas(o) {
+    const base = 'flex-1 relative flex flex-col items-center justify-center gap-0.5 pt-1.5 pb-1 min-h-[3.5rem] text-[10px] font-bold border-t-4 transition-colors ';
+    const style = actif => base + (actif ? 'border-amber-400 text-emerald-900 bg-emerald-50/60' : 'border-transparent text-gray-600');
+    document.querySelectorAll('#bottom-nav [data-bas]').forEach(b => {
+        const actif = b.dataset.bas === o;
+        b.className = style(actif);
+        if (actif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    document.getElementById('bas-plus').className = style(!BAS_PRINCIPAUX.includes(o));
+    document.querySelectorAll('#bas-plus-menu [data-plus]').forEach(b => {
+        const actif = b.dataset.plus === o;
+        b.classList.toggle('bg-emerald-50', actif);
+        b.classList.toggle('text-emerald-900', actif);
+        if (actif) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    fermerPlus();
+}
+document.getElementById('bas-plus').addEventListener('click', () => {
+    const menu = document.getElementById('bas-plus-menu');
+    const ouvre = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !ouvre);
+    document.getElementById('bas-plus').setAttribute('aria-expanded', String(ouvre));
+});
+document.addEventListener('click', ev => {
+    if (!ev.target.closest('#bas-plus-menu') && !ev.target.closest('#bas-plus')) fermerPlus();
+});
+document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !document.getElementById('bas-plus-menu').classList.contains('hidden')) { fermerPlus(); document.getElementById('bas-plus').focus(); }
+});
+
 function changerOnglet(o, init) {
     const ONGLETS = ['accueil', 'carte', 'promos', 'ecoles', 'concours', 'videos', 'fiches', 'stats'];
     if (!ONGLETS.includes(o)) o = 'carte';
@@ -788,9 +863,11 @@ function changerOnglet(o, init) {
         document.getElementById('tab-' + k).classList.toggle('hidden', k !== o);
         const b = document.getElementById('tab-btn-' + k);
         b.setAttribute('aria-selected', String(k === o));
+        b.tabIndex = k === o ? 0 : -1;
         b.className = 'px-4 py-3 text-xs font-bold whitespace-nowrap border-b-4 transition-all ' +
             (k === o ? 'border-amber-400 text-emerald-900 bg-emerald-50/60' : 'border-transparent text-gray-500 hover:text-emerald-800');
     });
+    majNavBas(o);
     if (o === 'carte') setTimeout(() => map.invalidateSize(), 50);
     try { ({ accueil: rendreAccueil, promos: rendrePromos, ecoles: rendreEcoles, concours: rendreConcours, videos: rendreVideos, fiches: rendreFiches, stats: rendreStats })[o]?.(); }
     catch (err) { signalerErreur('onglet ' + o, err); }
@@ -860,6 +937,13 @@ function majNotifVideos(afficherBandeau) {
         badge.textContent = nouvelles.length;
         badge.setAttribute('aria-label', nouvelles.length + (nouvelles.length > 1 ? ' nouvelles vidéos' : ' nouvelle vidéo'));
     }
+    const badgeBas = document.getElementById('badge-videos-bas');
+    if (badgeBas) {
+        badgeBas.classList.toggle('hidden', !nouvelles.length);
+        badgeBas.classList.toggle('inline-flex', !!nouvelles.length);
+        badgeBas.textContent = nouvelles.length;
+        badgeBas.setAttribute('aria-label', nouvelles.length + (nouvelles.length > 1 ? ' nouvelles vidéos' : ' nouvelle vidéo'));
+    }
     const ancien = document.getElementById('bandeau-videos');
     if (ancien && (ongletCourant === 'videos' || !nouvelles.length)) ancien.remove();
     if (!afficherBandeau || !nouvelles.length || document.getElementById('bandeau-videos')) return;
@@ -873,7 +957,7 @@ function majNotifVideos(afficherBandeau) {
     const b = document.createElement('div');
     b.id = 'bandeau-videos';
     b.setAttribute('role', 'status');
-    b.className = 'fixed left-2 right-2 bottom-4 z-[9000] max-w-md mx-auto bg-emerald-900 text-white text-xs rounded-xl shadow-xl p-3 flex items-center gap-3';
+    b.className = 'fixed left-2 right-2 bottom-[4.5rem] md:bottom-4 z-[9000] max-w-md mx-auto bg-emerald-900 text-white text-xs rounded-xl shadow-xl p-3 flex items-center gap-3';
     b.innerHTML = '<span class="text-lg" aria-hidden="true">🎬</span><span class="min-w-0 flex-1 font-semibold leading-snug">' + esc(texte) + '</span>' +
                   '<button type="button" data-voir class="shrink-0 bg-amber-400 text-emerald-950 font-black px-3 py-1.5 rounded-full active:scale-95">Voir</button>' +
                   '<button type="button" data-fermer aria-label="Fermer" class="shrink-0 font-bold px-1">✕</button>';
@@ -892,7 +976,7 @@ function signalerErreur(contexte, err) {
     suivre('erreur-' + contexte, 'Erreur : ' + contexte + ' — ' + String(err && err.message || err).slice(0, 80));
     const b = document.createElement('div');
     b.setAttribute('role', 'alert');
-    b.className = 'fixed left-2 right-2 bottom-2 z-[10000] max-w-md mx-auto bg-amber-50 border border-amber-400 text-amber-900 text-xs rounded-lg shadow-lg p-3 flex items-start gap-2';
+    b.className = 'fixed left-2 right-2 bottom-[4.25rem] md:bottom-2 z-[10000] max-w-md mx-auto bg-amber-50 border border-amber-400 text-amber-900 text-xs rounded-lg shadow-lg p-3 flex items-start gap-2';
     b.innerHTML = '<span>⚠️ Un problème est survenu (' + String(contexte).replace(/[<>&"]/g, '') + '). Certaines informations peuvent être incomplètes : recharge la page, et signale-le à ton professeur si cela persiste.</span>' +
                   '<button type="button" class="ml-auto font-bold px-1" aria-label="Fermer">✕</button>';
     b.querySelector('button').onclick = () => b.remove();
@@ -1222,10 +1306,10 @@ function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
         vignetteVideoHtml(lien, true).replace('class="', 'class="absolute inset-0 ') +
         (nouvelle ? '<span class="absolute top-1.5 left-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
         (duo ? '<span class="absolute top-1.5 right-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
-        '<span class="g-play absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-sm pl-0.5" aria-hidden="true">▶</span>' +
+        '<span class="g-play absolute ' + (court ? 'top-[38%]' : 'top-1/2') + ' left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-sm pl-0.5" aria-hidden="true">▶</span>' +
         '<span class="absolute inset-x-0 bottom-0 z-[5] block px-2 pb-2 pt-8 bg-gradient-to-t from-black/85 via-black/45 to-transparent">' +
-            '<span class="block text-[11px] sm:text-xs font-bold text-white leading-snug ' + (court ? 'line-clamp-3' : 'line-clamp-2') + '">' + titre + '</span>' +
-            (sous ? '<span class="block text-[10px] text-white/80 mt-0.5 ' + (court || duo ? 'line-clamp-2' : 'truncate') + '">' + sous + '</span>' : '') +
+            '<span class="text-[11px] sm:text-xs font-bold text-white leading-snug ' + (court ? 'line-clamp-3' : 'line-clamp-2') + '">' + titre + '</span>' +
+            (sous ? '<span class="' + (court ? 'line-clamp-3' : duo ? 'line-clamp-2' : 'block truncate') + ' text-[10px] text-white/90 mt-0.5">' + sous + '</span>' : '') +
         '</span>';
     // titreComplet : pour un duo entre écoles différentes, la carte n'affiche que l'élève de l'école, la fenêtre de lecture cite les deux
     chargerVignettesVimeo(el);
@@ -1239,6 +1323,8 @@ function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
 // Jusqu'à FAQ_SEUIL_ACCORDEON - 1 questions : cartes toujours ouvertes ; à partir du seuil : accordéon (clic sur la question pour voir la vidéo).
 const FAQ_SEUIL_ACCORDEON = 6;
 function rendreFaq(groupes, cont) {
+    const faqVideos = groupes.flatMap(g => g.videos);
+    const faqListe = faqVideos.map(v => ({ lien: v.lien, titre: v.titre }));
     const accordeon = groupes.reduce((n, g) => n + g.videos.length, 0) >= FAQ_SEUIL_ACCORDEON;
     const tete = (titre, nouvelle) => '<span class="shrink-0 w-10 h-10 rounded-full bg-emerald-700 text-white text-xl font-black flex items-center justify-center shadow" aria-hidden="true">?</span>' +
         '<span class="min-w-0 text-left"><span class="block text-[10px] font-black uppercase tracking-widest text-emerald-700 mb-0.5">Question' + (nouvelle ? ' <span class="ml-1 align-middle text-[9px] px-1.5 py-0.5 rounded-full bg-red-600 text-white tracking-wider">Nouveau</span>' : '') + '</span>' +
@@ -1255,7 +1341,7 @@ function rendreFaq(groupes, cont) {
             '<span class="min-w-0"><span class="block text-[10px] font-black uppercase tracking-widest text-amber-600 mb-0.5">Réponse</span>' +
             '<span class="block text-sm font-bold text-gray-800">Voir la réponse en vidéo</span></span>';
         chargerVignettesVimeo(b);
-        b.onclick = () => ouvrirModalGlobale(v.lien, v.titre);
+        b.onclick = () => { const i = faqVideos.indexOf(v); ouvrirModalGlobale(v.lien, v.titre, i >= 0 ? { liste: faqListe, index: i } : undefined); };
         return b;
     };
     groupes.forEach(g => {
@@ -1328,7 +1414,7 @@ function rendreVideos() {
     const rubriquesRecentes = new Set(videosRecentes().map(v => v.rubrique));
     document.getElementById('video-subtabs').innerHTML = SOUS_ONGLETS_VIDEOS.map(s => {
         const actif = s.id === sousOngletVideo;
-        return '<button onclick="sousOngletVideo=\'' + s.id + '\';rendreVideos()" aria-pressed="' + actif + '" class="shrink-0 whitespace-nowrap px-2 sm:px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold border transition-all ' +
+        return '<button onclick="sousOngletVideo=\'' + s.id + '\';rendreVideos()" aria-pressed="' + actif + '" class="shrink-0 whitespace-nowrap px-2 sm:px-3 py-2 rounded-full text-[11px] sm:text-xs font-bold border transition-all ' +
             (actif ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm' : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50') + '"><span class="max-[399px]:hidden">' + s.icone + ' </span>' + s.label + (rubriquesRecentes.has(s.id) ? ' <span class="inline-block w-2 h-2 rounded-full bg-red-600 align-middle" title="Nouveau"></span>' : '') + '</button>';
     }).join('');
 
@@ -1347,6 +1433,9 @@ function rendreVideos() {
         return;
     }
     if (s.id === 'faq') { rendreFaq(groupes, cont); return; }
+    // vidéos parcourues avec « Précédente / Suivante » dans le lecteur : toute la rubrique, dans l'ordre d'affichage
+    const listeLecture = groupes.flatMap(g => g.videos.map(v => ({ lien: v.lien, titre: v.titreComplet || v.titre })));
+    let rang = 0;
     groupes.forEach(g => {
         const h = document.createElement('h3');
         h.className = 'text-[11px] font-black uppercase tracking-widest text-emerald-800 mt-5 mb-2 flex items-center gap-2';
@@ -1354,7 +1443,12 @@ function rendreVideos() {
         cont.appendChild(h);
         const grid = document.createElement('div');
         grid.className = 'galerie';
-        g.videos.forEach(v => grid.appendChild(carteVideo(v.titre, v.sous, v.lien, v.nouvelle, v.duo, v.titreComplet)));
+        g.videos.forEach(v => {
+            const i = rang++;
+            const carte = carteVideo(v.titre, v.sous, v.lien, v.nouvelle, v.duo, v.titreComplet);
+            carte.onclick = () => ouvrirModalGlobale(listeLecture[i].lien, listeLecture[i].titre, { liste: listeLecture, index: i });
+            grid.appendChild(carte);
+        });
         cont.appendChild(grid);
     });
 }
@@ -1411,7 +1505,8 @@ function rendreStats() {
 // ================================================================
 // CARTE PRINCIPALE
 // ================================================================
-const map = L.map('map', { zoomControl: false }).setView([46.6, 2.2], 5);
+const MOUVEMENT_REDUIT = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const map = L.map('map', { zoomControl: false, zoomAnimation: !MOUVEMENT_REDUIT, fadeAnimation: !MOUVEMENT_REDUIT, markerZoomAnimation: !MOUVEMENT_REDUIT }).setView([46.6, 2.2], 5);
 L.control.zoom({ position: 'topleft' }).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=cb1_2ca2_1_ecce94fae6c4dfd24b87b466', {
     attribution: '© OpenStreetMap contributors © CARTO'
@@ -2404,7 +2499,7 @@ const cacheVignettesVimeo = new Map();
 function vignetteVideoHtml(lien, seule) {
     const yt = extraireIdYoutube(lien);
     if (yt) {
-        const img = '<img src="https://i.ytimg.com/vi/' + yt + '/hqdefault.jpg" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.remove()">';
+        const img = '<img src="https://i.ytimg.com/vi/' + yt + '/hqdefault.jpg" alt="" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.remove()">';
         return (!seule && videoVerticale(lien)) ? '<span class="block h-full mx-auto aspect-[9/16] overflow-hidden">' + img + '</span>' : img;
     }
     const vm = extraireVimeo(lien);
@@ -2435,22 +2530,106 @@ function lancerVideo(lien, prenom) {
 
 
 
-function ouvrirModalGlobale(lien, titre) {
+// ---------- Lecteur vidéo : format vertical, vidéo précédente / suivante, lien vers l'école, clavier ----------
+let contexteLecture = null;      // { liste: [{ lien, titre }], index } : les vidéos parcourues avec « Précédente / Suivante »
+let declencheurLecture = null;   // élément qui a ouvert le lecteur (le focus lui est rendu à la fermeture)
+let lecteurVertical = false;
+function ecoleDeVideo(lien) {
+    const k = cleVideo(lien);
+    const e = ecolesData.find(x => (x.anciens || []).some(a => aLien(a.lien_video) && cleVideo(a.lien_video) === k));
+    return e ? e.nom : '';
+}
+function ajusterLecteur() {
+    const modal = document.getElementById('global-video-modal');
+    if (modal.classList.contains('hidden')) return;
+    const card = document.getElementById('gv-card'), frame = document.getElementById('gv-frame');
+    const bar = document.getElementById('gv-bar'), eco = document.getElementById('gv-ecole');
+    const marge = window.innerWidth >= 768 ? 80 : 24;
+    const dispoL = Math.max(240, window.innerWidth - marge);
+    const largeurCarte = w => { card.style.width = Math.round(w) + 'px'; };
+    const hauteurAutour = () => card.firstElementChild.offsetHeight + (bar.style.display !== 'none' ? bar.offsetHeight : 0) + (eco.style.display !== 'none' ? eco.offsetHeight : 0);
+    for (let passe = 0; passe < 2; passe++) {     // 2e passe : les hauteurs (titre, ligne « école ») dépendent de la largeur choisie
+        const dispoH = Math.max(200, window.innerHeight - marge - hauteurAutour());
+        if (lecteurVertical) {
+            const h = Math.min(dispoH, 560, dispoL * 16 / 9), w = Math.round(h * 9 / 16);
+            largeurCarte(Math.min(dispoL, Math.max(w, 288)));
+            frame.style.cssText = 'width:' + w + 'px;height:' + Math.round(h) + 'px';
+        } else {
+            largeurCarte(Math.min(dispoL, 896, dispoH * 16 / 9));
+            frame.style.cssText = 'aspect-ratio:16/9;width:100%';
+        }
+    }
+}
+function majBarreLecture(lien) {
+    const c = contexteLecture;
+    const bar = document.getElementById('gv-bar');
+    bar.style.display = c ? 'flex' : 'none';
+    if (c) {
+        document.getElementById('gv-pos').textContent = (c.index + 1) + ' / ' + c.liste.length;
+        document.getElementById('gv-prev').disabled = c.index <= 0;
+        document.getElementById('gv-next').disabled = c.index >= c.liste.length - 1;
+    }
+    const nom = ecoleDeVideo(lien);
+    document.getElementById('gv-ecole').style.display = nom ? 'block' : 'none';
+    document.getElementById('gv-carte').dataset.ecole = nom;
+    document.getElementById('gv-carte-txt').textContent = nom ? "Voir « " + nom + " » sur la carte" : '';
+}
+function lectureVoisine(d) {
+    const c = contexteLecture;
+    if (!c) return;
+    const i = c.index + d;
+    if (i < 0 || i >= c.liste.length) return;
+    ouvrirModalGlobale(c.liste[i].lien, c.liste[i].titre, { liste: c.liste, index: i });
+}
+function ouvrirModalGlobale(lien, titre, contexte) {
     const lecteur = infosLecteur(lien);
-    if (lecteur) {
-        // Le titre d'un témoignage contient un prénom : on ne l'envoie pas, seul l'identifiant de la vidéo est enregistré
-        suivre('video-' + (lecteur.fournisseur === 'vimeo' ? 'vimeo-' : '') + lecteur.id, /^Témoignage de /.test(titre) ? 'Témoignage' : titre);
-        document.getElementById('global-video-title-text').innerText = titre;
-        document.getElementById('global-video-player').src = lecteur.src;
-        document.getElementById('global-video-modal').classList.remove('hidden');
-        document.getElementById('global-video-modal').focus();
-    } else { window.open(lien, '_blank'); }
+    if (!lecteur) { window.open(lien, '_blank'); return; }
+    const modal = document.getElementById('global-video-modal');
+    const etaitMasque = modal.classList.contains('hidden');
+    if (etaitMasque) declencheurLecture = document.activeElement;
+    contexteLecture = (contexte && contexte.liste && contexte.liste.length > 1) ? contexte : null;
+    // Le titre d'un témoignage contient un prénom : on ne l'envoie pas, seul l'identifiant de la vidéo est enregistré
+    suivre('video-' + (lecteur.fournisseur === 'vimeo' ? 'vimeo-' : '') + lecteur.id, /^Témoignage de /.test(titre) ? 'Témoignage' : titre);
+    document.getElementById('global-video-title-text').innerText = titre;
+    const player = document.getElementById('global-video-player');
+    player.title = titre;
+    player.src = lecteur.src;
+    lecteurVertical = videoVerticale(lien);
+    majBarreLecture(lien);
+    modal.classList.remove('hidden');
+    ajusterLecteur();
+    if (etaitMasque || (document.activeElement && document.activeElement.disabled)) document.getElementById('gv-close').focus();
 }
 
 function fermerModalGlobale() {
-    document.getElementById('global-video-modal').classList.add('hidden');
+    const modal = document.getElementById('global-video-modal');
+    if (modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
     document.getElementById('global-video-player').src = "";
+    contexteLecture = null;
+    const d = declencheurLecture;
+    declencheurLecture = null;
+    if (d && document.body.contains(d) && d.offsetParent !== null) { try { d.focus(); } catch (err) {} }
 }
+document.getElementById('gv-carte').addEventListener('click', function () {
+    const nom = this.dataset.ecole;
+    fermerModalGlobale();
+    if (nom) voirEcoleSurCarte(nom);
+});
+window.addEventListener('resize', ajusterLecteur);
+document.addEventListener('keydown', ev => {
+    const modal = document.getElementById('global-video-modal');
+    if (modal.classList.contains('hidden')) return;
+    if (ev.key === 'ArrowLeft') { lectureVoisine(-1); return; }
+    if (ev.key === 'ArrowRight') { lectureVoisine(1); return; }
+    if (ev.key !== 'Tab') return;
+    const f = Array.from(modal.querySelectorAll('button, iframe')).filter(x => !x.disabled && x.offsetParent !== null);
+    if (!f.length) return;
+    const premier = f[0], dernier = f[f.length - 1];
+    if (!modal.contains(document.activeElement)) { ev.preventDefault(); premier.focus(); }
+    else if (ev.shiftKey && document.activeElement === premier) { ev.preventDefault(); dernier.focus(); }
+    else if (!ev.shiftKey && document.activeElement === dernier) { ev.preventDefault(); premier.focus(); }
+});
 
 document.getElementById("global-video-modal").addEventListener("click", function(e) {
 
@@ -3302,6 +3481,30 @@ document.addEventListener("keydown", function(e) {
         fermerModalGlobale();
     }
 });
+
+// Onglets accessibles : panneaux reliés aux onglets, navigation aux flèches (← → Début Fin)
+(function accessibiliteOnglets() {
+    const noms = ['accueil', 'carte', 'promos', 'ecoles', 'concours', 'videos', 'fiches', 'stats'];
+    noms.forEach(k => {
+        const b = document.getElementById('tab-btn-' + k), p = document.getElementById('tab-' + k);
+        if (b) b.setAttribute('aria-controls', 'tab-' + k);
+        if (p && p.tagName === 'SECTION') { p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', 'tab-btn-' + k); }
+    });
+    document.querySelector('nav[role="tablist"]').addEventListener('keydown', ev => {
+        const visibles = noms.filter(k => { const b = document.getElementById('tab-btn-' + k); return b && b.offsetParent !== null; });
+        const i = visibles.findIndex(k => ev.target.id === 'tab-btn-' + k);
+        if (i < 0) return;
+        let j = null;
+        if (ev.key === 'ArrowRight') j = (i + 1) % visibles.length;
+        else if (ev.key === 'ArrowLeft') j = (i - 1 + visibles.length) % visibles.length;
+        else if (ev.key === 'Home') j = 0;
+        else if (ev.key === 'End') j = visibles.length - 1;
+        if (j === null) return;
+        ev.preventDefault();
+        changerOnglet(visibles[j]);
+        document.getElementById('tab-btn-' + visibles[j]).focus();
+    });
+})();
 
 document.getElementById('search-bar').addEventListener('input', filtrerTout);
 
