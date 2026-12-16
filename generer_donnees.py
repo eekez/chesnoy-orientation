@@ -1,3 +1,13 @@
+"""
+generer_donnees.py : lit anciens_eleves.xlsx et fabrique les données du site, CHIFFRÉES (data.enc.json).
+
+    python generer_donnees.py            -> data.enc.json (le mot de passe est demandé ; ou variable DATA_PASSWORD)
+    python generer_donnees.py --clair    -> écrit en plus data.js en clair, pour des essais en local (NE PAS publier)
+
+Le site (index.html) déchiffre data.enc.json dans le navigateur avec le mot de passe saisi.
+À publier : data.enc.json.  À ne jamais publier : data.js et le classeur Excel.
+Une seule installation : pip install pandas openpyxl thefuzz cryptography
+"""
 import warnings
 # Messages sans gravité : openpyxl signale qu'il ne sait pas lire les listes déroulantes du classeur (il ne fait que LIRE, l'Excel n'est jamais modifié),
 # et pandas annonce un changement futur sur la fusion des deux onglets d'élèves.
@@ -10,7 +20,48 @@ import os
 import re
 import sys
 import datetime
+import base64
+import getpass
+import gzip
+import hashlib
+import unicodedata
 from thefuzz import process as fuzz_process
+try:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+except ImportError:
+    AESGCM = None
+
+# ================================================================
+# CHIFFREMENT (AES-256-GCM ; clé dérivée du mot de passe par PBKDF2-SHA256, 600 000 itérations)
+# Les données sont compressées AVANT d'être chiffrées (un fichier chiffré ne se compresse plus).
+# ================================================================
+SORTIE_CHIFFREE = 'data.enc.json'
+ITERATIONS_PBKDF2 = 600_000
+ECRIRE_CLAIR = '--clair' in sys.argv
+
+def deriver_cle(mot_de_passe, sel, iterations=ITERATIONS_PBKDF2):
+    mdp = unicodedata.normalize('NFC', mot_de_passe).encode('utf-8')   # NFC : même clé quel que soit l'appareil
+    return hashlib.pbkdf2_hmac('sha256', mdp, sel, iterations, dklen=32)
+
+def chiffrer_donnees(contenu, mot_de_passe):
+    """contenu (texte du data.js) -> dictionnaire prêt à être écrit en JSON."""
+    clair = contenu.encode('utf-8')
+    compresse = gzip.compress(clair, compresslevel=9, mtime=0)
+    sel, iv = os.urandom(16), os.urandom(12)
+    chiffre = AESGCM(deriver_cle(mot_de_passe, sel)).encrypt(iv, compresse, None)
+    # Contrôle : on redéchiffre avant d'écrire
+    assert gzip.decompress(AESGCM(deriver_cle(mot_de_passe, sel)).decrypt(iv, chiffre, None)) == clair
+    b64 = lambda o: base64.b64encode(o).decode('ascii')
+    return {"v": 1, "kdf": "PBKDF2-SHA256", "z": "gzip", "iter": ITERATIONS_PBKDF2, "salt": b64(sel), "iv": b64(iv), "data": b64(chiffre)}
+
+def demander_mot_de_passe():
+    mdp = os.environ.get('DATA_PASSWORD') or getpass.getpass("🔑 Mot de passe du site : ")
+    if not mdp:
+        print("❌ Mot de passe vide : génération interrompue.")
+        sys.exit(1)
+    if len(mdp) < 12:
+        print(f"   ⚠️  Mot de passe court ({len(mdp)} caractères) : le fichier chiffré étant public, une phrase de passe de 4 mots ou plus est bien plus sûre.")
+    return mdp
 
 def safe_isnan(val):
     return isinstance(val, float) and math.isnan(val)
@@ -185,11 +236,11 @@ TYPES_SANS_RANG = {'Fac', 'INSA', 'ENS', 'Centrale', 'Centrale-Supélec', 'Mines
 
 
 # ================================================================
-# CONTRÔLE QUALITÉ (exécuté avant l'écriture de data.js)
+# CONTRÔLE QUALITÉ (exécuté avant l'écriture de data.enc.json)
 # ================================================================
-# - ERREURS      : problèmes bloquants -> data.js N'EST PAS réécrit (l'ancien reste en place) et le script
+# - ERREURS      : problèmes bloquants -> data.enc.json N'EST PAS réécrit (l'ancien reste en place) et le script
 #                  s'arrête avec un code d'erreur (visible dans GitHub Actions).
-# - AVERTISSEMENTS : données incomplètes ou suspectes -> data.js est écrit, mais la liste s'affiche.
+# - AVERTISSEMENTS : données incomplètes ou suspectes -> data.enc.json est écrit, mais la liste s'affiche.
 def controle_qualite(donnees_web, hors_carte, stats, videos=None):
     erreurs, avert = [], []
     annee_max = datetime.date.today().year + 1
@@ -294,7 +345,7 @@ def controle_qualite(donnees_web, hors_carte, stats, videos=None):
     # ---------- Confidentialité ----------
     n_noms = sum(1 for e in donnees_web for a in e['anciens'] if a.get('nom'))
     if n_noms:
-        avert.append((f"🔒 data.js est public et contient le NOM DE FAMILLE COMPLET de {n_noms} ancien(s)", []))
+        avert.append((f"🔒 les données publiées (chiffrées, mais lisibles par tous ceux qui ont le mot de passe) contiennent le NOM DE FAMILLE COMPLET de {n_noms} ancien(s)", []))
 
     return erreurs, avert
 
@@ -324,6 +375,10 @@ excel_path = "anciens_eleves.xlsx"
 if not os.path.exists(excel_path):
     print(f"❌ Erreur : Le fichier {excel_path} est introuvable.")
     exit()
+
+if AESGCM is None:
+    print("❌ Il manque la bibliothèque de chiffrement. Installe-la avec :  pip install cryptography")
+    sys.exit(1)
 
 print("📖 Lecture du fichier Excel…")
 eleves_BCPST = pd.read_excel(excel_path, sheet_name="Elèves_BCPST")
@@ -377,7 +432,7 @@ for _, ecole in ecoles.iterrows():
     liste_anciens = []
     for _, eleve in eleves_ecole.iterrows():
         ancien = {
-            # Confidentialité : data.js est PUBLIC -> jamais le nom de famille complet, seulement l'initiale
+            # Confidentialité : le mot de passe est partagé avec tous les étudiants -> jamais le nom de famille complet, seulement l'initiale
             "prenom":           safe_str(eleve.get('Prénom')) or "Inconnu",
             "initiale_nom":     safe_str(eleve.get('NOM'))[:1].upper(),   # calculée depuis le nom (indépendante de la colonne B)
             "annee":            int(eleve.get('Année')) if not safe_isnan(eleve.get('Année')) else 0,
@@ -449,19 +504,29 @@ if inconnus:
 erreurs_qc, avert_qc = controle_qualite(donnees_web, hors_carte, stats, videos_hors_temoignages)
 afficher_controle(erreurs_qc, avert_qc)
 if erreurs_qc:
-    print("\n⛔ Génération interrompue : data.js n'a PAS été modifié. Corrige les erreurs ci-dessus puis relance le script.")
+    print("\n⛔ Génération interrompue : data.enc.json n'a PAS été modifié. Corrige les erreurs ci-dessus puis relance le script.")
     sys.exit(1)
 
-with open('data.js', 'w', encoding='utf-8') as f:
-    f.write("const ecolesData = " + json.dumps(donnees_web, ensure_ascii=False, indent=4) + ";\n")
-    f.write("const etudiantsHorsCarte = " + json.dumps(hors_carte, ensure_ascii=False) + ";\n")
-    if videos_hors_temoignages is not None:      # sans onglet « Videos », data.js n'en contient pas et le site garde sa liste de secours
-        f.write("const videosData = " + json.dumps([{k: v for k, v in x.items() if k != '_ligne'} for x in videos_hors_temoignages],
-                                                   ensure_ascii=False, indent=4) + ";")
+contenu = "const ecolesData = " + json.dumps(donnees_web, ensure_ascii=False, indent=4) + ";\n"
+contenu += "const etudiantsHorsCarte = " + json.dumps(hors_carte, ensure_ascii=False) + ";\n"
+if videos_hors_temoignages is not None:      # sans onglet « Videos », les données n'en contiennent pas et le site garde sa liste de secours
+    contenu += "const videosData = " + json.dumps([{k: v for k, v in x.items() if k != '_ligne'} for x in videos_hors_temoignages],
+                                                  ensure_ascii=False, indent=4) + ";"
+
+mot_de_passe = demander_mot_de_passe()
+with open(SORTIE_CHIFFREE, 'w', encoding='utf-8') as f:
+    json.dump(chiffrer_donnees(contenu, mot_de_passe), f)
+if ECRIRE_CLAIR:
+    with open('data.js', 'w', encoding='utf-8') as f:
+        f.write(contenu)
 
 total = sum(len(e['anciens']) for e in donnees_web)
-print(f"\n✅ data.js généré : {len(donnees_web)} écoles, {total} anciens")
+print(f"\n✅ {SORTIE_CHIFFREE} généré (chiffré) : {len(donnees_web)} écoles, {total} anciens")
 print(f"   ↳ {avec_rang} avec données de sélectivité  |  {sans_rang} sans")
 print(f"   ↳ {len(hors_carte)} étudiants hors carte (stats uniquement)")
 if videos_hors_temoignages is not None:
     print(f"   ↳ {len(videos_hors_temoignages)} vidéos (forums, conférences, FAQ) lues dans l'onglet « Videos »")
+if ECRIRE_CLAIR:
+    print("   ⚠️  data.js (EN CLAIR) a aussi été écrit (--clair) : pour des essais en local, ne le publie pas.")
+elif os.path.exists('data.js'):
+    print("   ⚠️  Un ancien data.js EN CLAIR est présent dans ce dossier : supprime-le et ne le publie pas (le site n'utilise plus que data.enc.json).")

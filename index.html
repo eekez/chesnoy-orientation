@@ -135,7 +135,6 @@
         :focus-visible { outline: 3px solid #065f46; outline-offset: 2px; }
         header :focus-visible, .bg-emerald-900 :focus-visible, .bg-emerald-950 :focus-visible, #global-video-modal :focus-visible { outline-color: #fbbf24; }
         html .text-gray-400 { color: #6b7280; }                                      /* contraste 4,8:1 sur fond blanc (gray-400 : 2,5:1) */
-        html #auth-screen .text-gray-400 { color: #d1d5db; }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
             .galerie-item:hover, .galerie-item:focus-visible, .galerie-item:hover img { transform: none; }
@@ -386,9 +385,9 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-<script src="data.js"></script>
 <script src="coefficients.js"></script>
-<script>
+<!-- Le code du site ne démarre qu'après le déchiffrement des données (voir le script « Accès réservé » en bas de page) -->
+<script type="text/plain" id="code-app">
 // ================================================================
 // CONFIG
 // ================================================================
@@ -3523,35 +3522,137 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigat
 </script>
 </body>
 
-<div id="auth-screen" class="fixed inset-0 bg-emerald-900 flex items-center justify-center z-[99999]">
+<div id="auth-screen" class="fixed inset-0 bg-emerald-900 flex items-center justify-center z-[99999]" role="dialog" aria-modal="true" aria-labelledby="auth-titre">
     <div class="bg-white rounded-xl p-8 shadow-2xl max-w-sm w-full mx-4 text-center">
         <img src="logo.jpg" alt="Logo" class="h-16 mx-auto mb-4 rounded-lg">
-        <h1 class="text-lg font-bold text-emerald-900 mb-1">Accès réservé</h1>
+        <h1 id="auth-titre" class="text-lg font-bold text-emerald-900 mb-1">Accès réservé</h1>
         <p class="text-xs text-gray-400 mb-5">Lycée Le Chesnoy — BCPST &amp; TB</p>
-        <input type="password" id="pw-input" placeholder="Mot de passe…"
-               class="w-full p-3 border border-gray-200 rounded-lg text-sm mb-3 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-               onkeydown="if(event.key==='Enter') verifierMDP()">
-        <button onclick="verifierMDP()"
-                class="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-lg hover:bg-emerald-800 transition-colors">
-            Accéder →
-        </button>
-        <p id="pw-error" class="text-red-500 text-xs mt-2 hidden">Mot de passe incorrect.</p>
+        <p id="pw-chargement" class="text-sm text-gray-500 py-6" role="status">Chargement…</p>
+        <form id="pw-form" class="hidden" onsubmit="deverrouiller(); return false;">
+            <label for="pw-input" class="sr-only">Mot de passe</label>
+            <input type="password" id="pw-input" autocomplete="current-password" placeholder="Mot de passe…"
+                   class="w-full p-3 border border-gray-200 rounded-lg text-sm mb-3 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <label class="flex items-center gap-2 text-xs text-gray-600 mb-3 text-left cursor-pointer">
+                <input type="checkbox" id="pw-rester" checked class="rounded"> Rester connecté sur cet appareil
+            </label>
+            <button type="submit" id="pw-bouton"
+                    class="w-full bg-emerald-700 text-white font-bold py-2.5 rounded-lg hover:bg-emerald-800 transition-colors disabled:opacity-60">
+                Accéder →
+            </button>
+            <p id="pw-error" class="text-red-700 text-xs mt-2 hidden" role="alert"></p>
+        </form>
+        <noscript><p class="text-sm text-red-700">JavaScript est nécessaire pour accéder au site.</p></noscript>
     </div>
 </div>
 <script>
-    const MDP = "chesnoy2025";
-    function verifierMDP() {
-        if (document.getElementById('pw-input').value === MDP) {
-            document.getElementById('auth-screen').remove();
-            localStorage.setItem('chesnoy-ok', MDP);
-        } else {
-            document.getElementById('pw-error').classList.remove('hidden');
+// ============================================================================
+// Accès réservé : les données des anciens (data.enc.json) sont chiffrées (AES-256-GCM, clé dérivée du mot de passe
+// par PBKDF2). Elles ne sont déchiffrées que dans le navigateur, avec le bon mot de passe ; sans lui, le fichier
+// publié est illisible. Le mot de passe n'est écrit nulle part : on ne garde, si la case est cochée, qu'une clé
+// non extractable dans IndexedDB (invalidée dès que le mot de passe change).
+// Fabrication du fichier : python chiffrer_data.py (après generer_donnees.py).
+// ============================================================================
+(function () {
+    const URL_DONNEES = 'data.enc.json';
+    try { localStorage.removeItem('chesnoy-ok'); } catch (e) {}      // ancien système : le mot de passe y était stocké en clair
+
+    const $ = id => document.getElementById(id);
+    const ecran = $('auth-screen'), form = $('pw-form'), champ = $('pw-input'), bouton = $('pw-bouton'), erreur = $('pw-error'), charge = $('pw-chargement');
+    const b64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    let enveloppe = null;
+
+    const afficherFormulaire = () => { charge.classList.add('hidden'); form.classList.remove('hidden'); champ.focus(); };
+    const afficherErreur = msg => { erreur.textContent = msg; erreur.classList.remove('hidden'); };
+
+    async function lireEnveloppe() {
+        if (!enveloppe) {
+            const r = await fetch(URL_DONNEES, { cache: 'no-cache' });
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            enveloppe = await r.json();
         }
+        return enveloppe;
     }
-    if (localStorage.getItem('chesnoy-ok') === MDP) {
-        document.addEventListener('DOMContentLoaded', () => {
-            document.getElementById('auth-screen')?.remove();
-        });
+    async function cleDepuisMotDePasse(mdp, env) {
+        const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(mdp.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+        return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: b64(env.salt), iterations: env.iter, hash: 'SHA-256' },
+                                       base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     }
+    async function dechiffrer(cle, env) {
+        const octets = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64(env.iv) }, cle, b64(env.data));
+        if (env.z !== 'gzip') return new TextDecoder().decode(octets);
+        return new Response(new Blob([octets]).stream().pipeThrough(new DecompressionStream('gzip'))).text();   // données compressées avant chiffrement
+    }
+
+    // Clé mémorisée sur l'appareil (IndexedDB)
+    const idb = {
+        ouvrir: () => new Promise((ok, ko) => {
+            const r = indexedDB.open('chesnoy-acces', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('cles');
+            r.onsuccess = () => ok(r.result);
+            r.onerror = () => ko(r.error);
+        }),
+        async faire(mode, f) {
+            const db = await this.ouvrir();
+            return new Promise((ok, ko) => {
+                const t = db.transaction('cles', mode), req = f(t.objectStore('cles'));
+                t.oncomplete = () => { db.close(); ok(req && req.result); };
+                t.onerror = t.onabort = () => { db.close(); ko(t.error); };
+            });
+        },
+        lire() { return this.faire('readonly', s => s.get('acces')); },
+        ecrire(cle) { return this.faire('readwrite', s => s.put(cle, 'acces')); },
+        effacer() { return this.faire('readwrite', s => s.delete('acces')); }
+    };
+
+    // Les données sont des déclarations « const » d'un script classique : on les exécute comme tel, puis on lance le site.
+    function lancer(clair) {
+        const donnees = document.createElement('script');
+        donnees.textContent = clair;
+        document.head.appendChild(donnees);
+        ecran.remove();
+        const site = document.createElement('script');
+        site.textContent = $('code-app').textContent;
+        document.body.appendChild(site);
+    }
+
+    window.deverrouiller = async function () {
+        const mdp = champ.value;
+        erreur.classList.add('hidden');
+        if (!mdp) return;
+        bouton.disabled = true;
+        bouton.textContent = 'Vérification…';
+        try {
+            const env = await lireEnveloppe();
+            const cle = await cleDepuisMotDePasse(mdp, env);
+            let clair;
+            try { clair = await dechiffrer(cle, env); }
+            catch (e) { const err = new Error('mot de passe'); err.mdp = true; throw err; }
+            if ($('pw-rester').checked) { try { await idb.ecrire(cle); } catch (e) {} }
+            lancer(clair);
+        } catch (e) {
+            afficherErreur(e && e.mdp ? 'Mot de passe incorrect.' : 'Impossible de charger les données. Vérifiez votre connexion, puis réessayez.');
+            bouton.disabled = false;
+            bouton.textContent = 'Accéder →';
+            champ.select();
+        }
+    };
+
+    (async function demarrer() {
+        if (!(window.crypto && crypto.subtle && window.DecompressionStream)) {
+            afficherFormulaire();
+            bouton.disabled = true;
+            afficherErreur('Ce navigateur ne permet pas le déchiffrement. Ouvrez le site en https:// avec un navigateur récent (pas en double-cliquant sur le fichier).');
+            return;
+        }
+        try {
+            const cle = await idb.lire();
+            if (cle) {
+                try { lancer(await dechiffrer(cle, await lireEnveloppe())); return; }
+                catch (e) { try { await idb.effacer(); } catch (e2) {} }   // mot de passe changé, ou données illisibles : on le redemande
+            }
+        } catch (e) {}
+        afficherFormulaire();
+    })();
+})();
 </script>
 </html>
