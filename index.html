@@ -127,6 +127,9 @@
         .galerie-item:hover, .galerie-item:focus-visible { transform: translateY(-2px) scale(1.015); box-shadow: 0 8px 18px rgba(0,0,0,.25); }
         .galerie-item img { transition: transform .35s; }
         .galerie-item:hover img { transform: scale(1.05); }
+        .galerie-item .g-vu { display: none; }
+        .galerie-item[data-vu] .g-vu { display: inline-block; }
+        .galerie-item[data-vu] img { filter: saturate(.55) brightness(.82); }
         .galerie-item .g-play { opacity: .75; transition: opacity .2s, background .2s; }
         .galerie-item:hover .g-play, .galerie-item:focus-visible .g-play { opacity: 1; background: rgba(255,255,255,.98); }
 
@@ -329,7 +332,10 @@
     </div></main>
 <section id="tab-videos" class="hidden flex-1 overflow-y-auto bg-gray-50">
     <div class="max-w-6xl mx-auto p-4 md:p-6">
-        <h2 class="text-lg font-extrabold text-emerald-950">🎬 Vidéos</h2>
+        <div class="flex items-center justify-between gap-3">
+            <h2 class="text-lg font-extrabold text-emerald-950">🎬 Vidéos</h2>
+            <button id="video-reset-vues" type="button" onclick="reinitialiserVues()" class="hidden text-[11px] font-semibold text-emerald-800 underline px-2 py-2">Tout marquer comme non vu</button>
+        </div>
         <div id="video-subtabs" role="group" aria-label="Catégories de vidéos" class="flex flex-nowrap gap-1.5 sm:gap-2 mb-4 pb-1 overflow-x-auto"></div>
         <div id="video-grid"></div>
     </div>
@@ -1296,6 +1302,33 @@ function groupesVideos(sousOnglet) {
         .filter(g => g.videos.length);
 }
 
+// ---------- Marque « Vu » : mémorisée dans le navigateur de l'étudiant, jamais envoyée ni partagée ----------
+const VUES_CLE = 'chesnoy-vues';
+const videosVues = (() => { try { return new Set(JSON.parse(localStorage.getItem(VUES_CLE) || '[]')); } catch (e) { return new Set(); } })();
+function sauverVues() { try { localStorage.setItem(VUES_CLE, JSON.stringify([...videosVues].slice(-500))); } catch (e) {} }
+function appliquerVue(el) {
+    const vue = !MODE_JPO && videosVues.has(el.dataset.cle);     // à la borne JPO (appareil partagé), pas de marque
+    if (vue) el.setAttribute('data-vu', ''); else el.removeAttribute('data-vu');
+    el.setAttribute('aria-label', (vue ? 'Déjà vue. ' : '') + 'Lire : ' + el.dataset.titre);
+}
+function majVues() {
+    document.querySelectorAll('.galerie-item[data-cle]').forEach(appliquerVue);
+    document.querySelectorAll('.g-compte').forEach(sp => {
+        const n = MODE_JPO ? 0 : sp._cles.filter(k => videosVues.has(k)).length;
+        sp.querySelector('.g-vues').textContent = n ? ' · ' + n + (n > 1 ? ' vues' : ' vue') : '';
+    });
+    const r = document.getElementById('video-reset-vues');
+    if (r) r.classList.toggle('hidden', MODE_JPO || videosVues.size === 0);
+}
+function marquerVue(lien) {
+    const k = cleVideo(lien);
+    if (MODE_JPO || !k || videosVues.has(k)) return;
+    videosVues.add(k);
+    sauverVues();
+    majVues();
+}
+function reinitialiserVues() { videosVues.clear(); sauverVues(); majVues(); }
+
 function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
     const court = videoVerticale(lien); // vidéo verticale : vignette 9:16 ; sinon 16:9 (toutes à la même hauteur dans la galerie)
     const el = document.createElement('button');
@@ -1303,16 +1336,21 @@ function carteVideo(titre, sous, lien, nouvelle, duo, titreComplet) {
     el.style.setProperty('--r', court ? '0.5625' : '1.7778');
     el.innerHTML =
         vignetteVideoHtml(lien, true).replace('class="', 'class="absolute inset-0 ') +
-        (nouvelle ? '<span class="absolute top-1.5 left-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
-        (duo ? '<span class="absolute top-1.5 right-1.5 z-10 text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
-        '<span class="g-play absolute ' + (court ? 'top-[38%]' : 'top-1/2') + ' left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-sm pl-0.5" aria-hidden="true">▶</span>' +
+        '<span class="absolute top-1.5 inset-x-1.5 z-10 flex flex-wrap items-start gap-1 pointer-events-none">' +
+            (nouvelle ? '<span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-red-600 text-white shadow">Nouveau</span>' : '') +
+            (duo ? '<span class="text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 shadow">👥 Duo</span>' : '') +
+            '<span class="g-vu text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-white/90 text-emerald-800 shadow">✓ Vu</span>' +
+        '</span>' +
+        '<span class="g-play absolute ' + (court ? 'top-[45%]' : 'top-1/2') + ' left-1/2 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/90 flex items-center justify-center shadow text-red-600 text-sm pl-0.5" aria-hidden="true">▶</span>' +
         '<span class="absolute inset-x-0 bottom-0 z-[5] block px-2 pb-2 pt-8 bg-gradient-to-t from-black/85 via-black/45 to-transparent">' +
             '<span class="text-[11px] sm:text-xs font-bold text-white leading-snug ' + (court ? 'line-clamp-3' : 'line-clamp-2') + '">' + titre + '</span>' +
             (sous ? '<span class="' + (court ? 'line-clamp-3' : duo ? 'line-clamp-2' : 'block truncate') + ' text-[10px] text-white/90 mt-0.5">' + sous + '</span>' : '') +
         '</span>';
     // titreComplet : pour un duo entre écoles différentes, la carte n'affiche que l'élève de l'école, la fenêtre de lecture cite les deux
     chargerVignettesVimeo(el);
-    el.setAttribute('aria-label', 'Lire : ' + (titreComplet || titre));
+    el.dataset.cle = cleVideo(lien);
+    el.dataset.titre = titreComplet || titre;
+    appliquerVue(el);
     if (duo) el.title = titre + (sous ? ' — ' + sous : '');
     el.onclick = () => ouvrirModalGlobale(lien, titreComplet || titre);
     return el;
@@ -1438,7 +1476,8 @@ function rendreVideos() {
     groupes.forEach(g => {
         const h = document.createElement('h3');
         h.className = 'text-[11px] font-black uppercase tracking-widest text-emerald-800 mt-5 mb-2 flex items-center gap-2';
-        h.innerHTML = g.titre + '<span class="normal-case tracking-normal font-semibold text-emerald-700/80 whitespace-nowrap">- ' + g.videos.length + (g.videos.length > 1 ? ' vidéos' : ' vidéo') + '</span><span class="flex-1 border-t border-emerald-200"></span>';
+        h.innerHTML = g.titre + '<span class="normal-case tracking-normal font-semibold text-emerald-700/80 whitespace-nowrap g-compte">- ' + g.videos.length + (g.videos.length > 1 ? ' vidéos' : ' vidéo') + '<span class="g-vues"></span></span><span class="flex-1 border-t border-emerald-200"></span>';
+        h.querySelector('.g-compte')._cles = g.videos.map(v => cleVideo(v.lien));
         cont.appendChild(h);
         const grid = document.createElement('div');
         grid.className = 'galerie';
@@ -1450,6 +1489,7 @@ function rendreVideos() {
         });
         cont.appendChild(grid);
     });
+    majVues();
 }
 
 // ---------- Onglet Statistiques ----------
@@ -2581,6 +2621,7 @@ function lectureVoisine(d) {
     ouvrirModalGlobale(c.liste[i].lien, c.liste[i].titre, { liste: c.liste, index: i });
 }
 function ouvrirModalGlobale(lien, titre, contexte) {
+    marquerVue(lien);
     const lecteur = infosLecteur(lien);
     if (!lecteur) { window.open(lien, '_blank'); return; }
     const modal = document.getElementById('global-video-modal');
