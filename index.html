@@ -99,7 +99,7 @@
         html.jpo .leaflet-control-zoom a { width: 46px; height: 46px; line-height: 46px; font-size: 24px; }
         html.jpo .jpo-gros { min-height: 4.75rem; }
         html.jpo #bandeau-videos { display: none !important; }
-        html.jpo #tab-btn-accueil { order: 0; } html.jpo #tab-btn-videos { order: 1; } html.jpo #tab-btn-carte { order: 2; }
+        html.jpo #tab-btn-accueil { order: 0; } html.jpo #tab-btn-carte { order: 1; } html.jpo #tab-btn-videos { order: 2; }
         html.jpo #tab-btn-stats { order: 3; } html.jpo #tab-btn-concours { order: 4; }
         @keyframes jpo-doux { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
         @keyframes jpo-fondu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -1856,7 +1856,7 @@ function mettreAJourBanques() {
     const structure     = CONFIG_BANQUES[filiereSelectionnee];
     const typesValides  = new Set(Object.values(structure).flat());
     Array.from(selectedBanqueTypes).forEach(type => {
-        if (!typesValides.has(type)) selectedBanqueTypes.delete(type);
+        if (!typesValides.has(type) && !(MODE_JPO && jpoTypesConnus().has(type))) selectedBanqueTypes.delete(type);
     });
     renderBanqueCheckboxes();
     updateBanqueButton();
@@ -3330,8 +3330,8 @@ function lancerAnim(code) {   // code : « carte:BCPST », « semaine:TB » ou �
 // MODE JPO / BORNE : accueil dédié, retour automatique, vidéos réservées à la borne
 // ================================================================
 const JPO_TUILES = [
-    ['videos',   '🎬', 'Écouter nos anciens',                 `Des étudiants racontent leur parcours en quelques minutes. Le plus simple pour se projeter.`],
     ['carte',    '🗺', 'Voir où ils sont aujourd’hui',        `Choisissez un domaine (agronomie, vétérinaire, ingénieur…) et découvrez les écoles de nos anciens.`],
+    ['videos',   '🎬', 'Écouter nos anciens',                 `Des étudiants racontent leur parcours en quelques minutes. Le plus simple pour se projeter.`],
     ['stats',    '📊', 'Les parcours en chiffres',            `Après la prépa : grande école, université, autres voies. Expliqué simplement.`],
     ['concours', '🏆', 'Comment entre-t-on dans une école ?', `Les concours expliqués en quelques minutes.`]
 ];
@@ -3343,9 +3343,9 @@ let jpoDerniere = Date.now();
 function rendreAccueilJpo(c, chiffre, nbEcoles, nbPromos, nbVideos) {
     c.className = 'max-w-5xl mx-auto p-4 md:p-8';
     const F = JPO_FILIERE;
-    if (F) {   // version par filière : écoles et promotions de la filière (les vidéos restent communes aux deux)
+    nbEcoles = jpoEcolesConcernees(F).length;   // même base que les catégories de la carte
+    if (F) {   // version par filière : promotions de la filière (les vidéos restent communes aux deux)
         const mien = a => (a.classe || '').includes(F);
-        nbEcoles = ecolesData.filter(e => (e.anciens || []).some(mien)).length;
         nbPromos = new Set(tousEtudiants().filter(x => mien(x.a)).map(x => x.annee).filter(Boolean)).size;
     }
     const fiche = (nom, long, texte, couleur) => '<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 border-l-8" style="border-left-color:' + couleur + '">' +
@@ -3361,8 +3361,8 @@ function rendreAccueilJpo(c, chiffre, nbEcoles, nbPromos, nbVideos) {
         '<div id="jpo-portrait" class="mt-3 min-h-[5.5rem] flex items-center justify-center rounded-2xl bg-amber-50 border border-amber-200 px-5 py-3 text-center" aria-hidden="true"></div>' +
         '<p class="mt-3 mb-4 text-center text-base font-bold text-emerald-900">👇 Touchez une case pour explorer, à votre rythme. Vous ne pouvez rien casser !</p>' +
         '<div class="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-5">' + JPO_TUILES.map((t, i) =>
-            '<button type="button" data-onglet="' + t[0] + '" class="jpo-gros relative flex items-center gap-4 text-left bg-white rounded-2xl border-2 ' + (i === 0 ? 'border-amber-400' : 'border-emerald-100') + ' shadow-sm px-5 py-4 hover:bg-emerald-50 active:scale-[.99] transition-all">' +
-            (i === 0 ? '<span class="absolute -top-3 left-5 bg-amber-400 text-emerald-950 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow">Pour commencer</span>' : '') +
+            '<button type="button" data-onglet="' + t[0] + '" class="jpo-gros relative flex items-center gap-4 text-left bg-white rounded-2xl border-2 ' + (t[0] === 'carte' ? 'border-amber-400' : 'border-emerald-100') + ' shadow-sm px-5 py-4 hover:bg-emerald-50 active:scale-[.99] transition-all">' +
+            (t[0] === 'carte' ? '<span class="absolute -top-3 left-5 bg-amber-400 text-emerald-950 text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow">Pour commencer</span>' : '') +
             '<span class="text-5xl" aria-hidden="true">' + t[1] + '</span><span class="min-w-0"><span class="block text-xl md:text-2xl font-extrabold text-emerald-950">' + t[2] + '</span>' +
             '<span class="block text-sm md:text-base text-gray-600 mt-1 leading-relaxed">' + t[3] + '</span></span></button>').join('') + '</div>' +
         '<h3 class="mt-8 mb-2 text-sm font-black uppercase tracking-widest text-emerald-800">' + (F ? 'La prépa ' + F : 'Deux prépas au Chesnoy') + '</h3>' +
@@ -3401,11 +3401,23 @@ const JPO_DOMAINES = [
     { icone: '🔧', nom: 'Écoles d’ingénieurs',             types: ['Polytech', 'INSA', 'Centrale', 'Centrale-Supélec', 'Mines-Pont', 'X-BIO', 'PC-BIO', 'ENSTIB'] },
     { icone: '🌍', nom: 'Géologie, eau et environnement',  types: ['G2E'] },
     { icone: '🔬', nom: 'Recherche et enseignement',       types: ['ENS'] },
-    { icone: '🎓', nom: 'Université',                      types: ['Fac'] }
+    { icone: '🎓', nom: 'Université',                      types: ['Fac'] },
+    { icone: '🏫', nom: 'Autres écoles',                   types: ['Autres'] }   // écoles sans type connu : « Autres » est attribué au démarrage (jpoNormaliserTypes)
 ];
+const JPO_DOMAINE_AUTRES = JPO_DOMAINES.length - 1;
+// Les écoles sans type (ou de type inconnu) reçoivent le type « Autres » : chaque école appartient ainsi à une catégorie, et une seule
+function jpoNormaliserTypes() {
+    const connus = new Set(JPO_DOMAINES.slice(0, JPO_DOMAINE_AUTRES).flatMap(d => d.types));
+    ecolesData.forEach(e => { if (!connus.has(e.type_bcpst) && !connus.has(e.type_tb)) { e.type_bcpst = 'Autres'; e.type_tb = 'Autres'; } });
+}
+function jpoTypesConnus() { try { return new Set(JPO_DOMAINES.flatMap(d => d.types)); } catch (e) { return new Set(); } }   // try : appelée avant l'initialisation de JPO_DOMAINES si l'adresse contient déjà un filtre
 function jpoDomaineDeEcole(e, F) {
     const t = F === 'TB' ? (e.type_tb || e.type_bcpst) : (e.type_bcpst || e.type_tb);
-    return JPO_DOMAINES.find(d => d.types.includes(t)) || null;
+    return JPO_DOMAINES.find(d => d.types.includes(t)) || JPO_DOMAINES[JPO_DOMAINE_AUTRES];
+}
+// Écoles où des anciens (de la filière de la version, le cas échéant) sont passés : même base pour l'accueil et pour les catégories de la carte
+function jpoEcolesConcernees(F) {
+    return ecolesData.filter(e => (e.anciens || []).some(a => !F || (a.classe || '').includes(F)));
 }
 function jpoExemples(F, n) {
     return jpoMelanger(tousEtudiants().filter(x => x.src === 'carte' && x.a.apres_ecole && (x.a.classe || '').includes(F))).slice(0, n);
@@ -3413,19 +3425,28 @@ function jpoExemples(F, n) {
 function rendreStatsJpo() {
     const F = statsFiliere;
     const all = tousEtudiants().filter(x => (x.a.classe || '').includes(F));
-    // On ne compte que les anciens dont on connaît le parcours : ni « sans nouvelles », ni le double comptage d'un 5/2 déjà suivi de sa destination
+    // Destinations : on ne compte que les anciens dont on connaît le parcours (ni « sans nouvelles », ni ceux qui sont en 5/2 sans destination encore).
+    // Un ancien passé par un 5/2 est compté dans sa destination finale ; le chiffre « 5/2 » ci-dessous les regroupe tous, en cours ou non.
     const cle = x => [nkJS(x.a.prenom), nkJS(x.a.initiale_nom), x.a.classe].join('|');
-    const finals = new Set(all.filter(x => x.groupe !== 'CINQ').map(x => cle(x) + '|' + x.annee));
-    const connus = all.filter(x => x.e.nom !== 'Sans nouvelles' && !(x.groupe === 'CINQ' && finals.has(cle(x) + '|' + (x.annee + 1))));
+    const connus = all.filter(x => x.groupe !== 'CINQ' && x.e.nom !== 'Sans nouvelles');
     const nb = g => connus.filter(x => x.groupe === g).length;
     const base = Math.max(1, connus.length);
     const annees = connus.map(x => x.annee).filter(Boolean);
+    // 5/2 : élèves distincts ayant fait une année de plus, dont ceux déjà entrés en grande école l'année suivante
+    const cinq = new Map(); all.filter(x => x.groupe === 'CINQ').forEach(x => { if (!cinq.has(cle(x) + '|' + x.annee)) cinq.set(cle(x) + '|' + x.annee, x); });
+    const finalsGE = new Set(connus.filter(x => x.groupe === 'GE').map(x => cle(x) + '|' + x.annee));
+    const nbCinq = cinq.size;
+    const nbCinqGE = [...cinq.values()].filter(x => finalsGE.has(cle(x) + '|' + (x.annee + 1))).length;
+    // pourcentages entiers dont la somme fait exactement 100 (méthode du plus fort reste)
+    const brut = [nb('GE'), nb('FAC'), nb('AUTRE')];
+    const pct = brut.map(n => Math.floor(100 * n / base));
+    let reste = (connus.length ? 100 : 0) - pct.reduce((u, v) => u + v, 0);
+    brut.map((n, i) => [100 * n / base - pct[i], i]).sort((u, v) => v[0] - u[0]).forEach(([, i]) => { if (reste > 0) { pct[i]++; reste--; } });
     const seg = [
-        ['🎓', 'Une grande école',          'Écoles d’ingénieurs, d’agronomie, vétérinaires…', '#047857', nb('GE')],
-        ['🏛', 'L’université',              'Licence, master, doctorat…', '#0369a1', nb('FAC')],
-        ['🔁', 'Une année de plus (« 5/2 »)', 'Ils refont leur 2e année de prépa pour retenter les concours avec plus de préparation et viser l’école de leur choix.', '#7c3aed', nb('CINQ')],
-        ['🧭', 'D’autres voies',            'BUT, BTS, études de santé…', '#64748b', nb('AUTRE')]
-    ].map(x => x.concat(Math.round(100 * x[4] / base)));
+        ['🎓', 'Une grande école',          'Écoles d’ingénieurs, d’agronomie, vétérinaires…', '#047857', brut[0], pct[0]],
+        ['🏛', 'L’université',              'Licence, master, doctorat…', '#0369a1', brut[1], pct[1]],
+        ['🧭', 'D’autres voies',            'BUT, BTS, études de santé…', '#64748b', brut[2], pct[2]]
+    ];
     const dizaine = Math.round(10 * nb('GE') / base);
     const bouton = (k, l) => '<button type="button" onclick="statsFiliere=\'' + k + '\';rendreStats()" class="px-6 py-3 rounded-full text-lg font-extrabold border-2 transition-all ' +
         (statsFiliere === k ? 'bg-emerald-700 text-white border-emerald-700 shadow' : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50') + '">' + l + '</button>';
@@ -3436,10 +3457,16 @@ function rendreStatsJpo() {
         (dizaine >= 1 ? '<p class="mt-2 text-2xl md:text-3xl font-extrabold text-emerald-800">' + dizaine + ' sur 10 sont entrés dans une grande école.</p>' : '');
     h += '<div class="flex h-14 mt-4 rounded-2xl overflow-hidden shadow-inner" role="img" aria-label="' + seg.map(x => x[5] + ' % ' + x[1]).join(', ') + '">' +
         seg.filter(x => x[4] > 0).map(x => '<div class="flex items-center justify-center text-white text-lg font-extrabold" style="width:' + (100 * x[4] / base) + '%;background:' + x[3] + '">' + (x[5] >= 8 ? x[5] + ' %' : '') + '</div>').join('') + '</div>';
-    h += '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">' + seg.map(x =>
+    h += '<div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">' + seg.map(x =>
         '<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex gap-4 items-start border-l-8" style="border-left-color:' + x[3] + '">' +
         '<span class="text-4xl" aria-hidden="true">' + x[0] + '</span><div class="min-w-0"><p class="text-3xl font-extrabold" style="color:' + x[3] + '">' + x[5] + ' %</p>' +
         '<p class="text-lg font-extrabold text-emerald-950">' + x[1] + '</p><p class="text-sm text-gray-600 mt-0.5 leading-relaxed">' + x[2] + '</p></div></div>').join('') + '</div>';
+    // « 5/2 » : tous les anciens passés par une année de plus, hors du total ci-dessus
+    if (nbCinq > 0) h += '<div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 flex gap-4 items-start border-l-8 mt-3" style="border-left-color:#7c3aed">' +
+        '<span class="text-4xl" aria-hidden="true">🔁</span><div class="min-w-0"><p class="text-3xl font-extrabold" style="color:#7c3aed">' + nbCinq + ' ancien' + (nbCinq > 1 ? 's' : '') + '</p>' +
+        '<p class="text-lg font-extrabold text-emerald-950">Une année de plus (« 5/2 »)</p>' +
+        '<p class="text-sm text-gray-600 mt-0.5 leading-relaxed">Ils ont refait leur 2e année de prépa pour retenter les concours avec plus de préparation et viser l’école de leur choix.' +
+        (nbCinqGE > 0 ? ' <b>' + nbCinqGE + '</b> sont ensuite entrés en grande école.' : '') + ' Ils sont aussi comptés dans leur destination ci-dessus.</p></div></div>';
     // Domaines des grandes écoles
     const dom = {};
     connus.filter(x => x.src === 'carte' && x.groupe === 'GE').forEach(x => { const d = jpoDomaineDeEcole(x.e, F); const k = d ? d.icone + ' ' + d.nom : '🏫 Autres écoles'; dom[k] = (dom[k] || 0) + 1; });
@@ -3487,17 +3514,19 @@ function jpoChoisirDomaine(i) {
 }
 function jpoInstallerCarte() {
     const F = JPO_FILIERE;
-    const nbEcoles = d => ecolesData.filter(e => (e.anciens || []).some(a => !F || (a.classe || '').includes(F)) && (d.types.includes(e.type_bcpst) || d.types.includes(e.type_tb))).length;
+    const concernees = jpoEcolesConcernees(F);
+    const nbEcoles = d => concernees.filter(e => jpoDomaineDeEcole(e, F) === d).length;
+    const domaines = JPO_DOMAINES.map((d, i) => [d, i]).filter(([d, i]) => i !== JPO_DOMAINE_AUTRES || nbEcoles(d) > 0);
     const ph = document.getElementById('placeholder-message');
     ph.className = 'py-3';
     ph.innerHTML = '<div class="text-center mb-3"><p class="text-4xl jpo-pulse" aria-hidden="true">👆</p>' +
         '<p class="text-2xl font-extrabold text-emerald-950">Quel domaine vous intéresse ?</p>' +
         '<p class="text-sm text-gray-600 mt-1 leading-relaxed">Touchez un domaine : la carte n’affiche que ses écoles. Touchez ensuite un point de la carte pour découvrir l’école et ses anciens.</p></div>' +
-        '<div id="jpo-domaines" class="grid grid-cols-2 gap-3">' + JPO_DOMAINES.map((d, i) =>
+        '<div id="jpo-domaines" class="grid grid-cols-2 gap-3">' + domaines.map(([d, i]) =>
             '<button type="button" data-d="' + i + '" class="jpo-gros flex flex-col items-center justify-center text-center rounded-2xl border-2 shadow-sm p-3 active:scale-95 transition-all">' +
             '<span class="text-3xl" aria-hidden="true">' + d.icone + '</span><span class="text-base font-extrabold leading-tight">' + d.nom + '</span>' +
             '<span class="text-sm opacity-80">' + nbEcoles(d) + ' école' + (nbEcoles(d) > 1 ? 's' : '') + '</span></button>').join('') +
-        '<button type="button" data-d="-1" class="col-span-2 flex items-center justify-center gap-2 rounded-2xl border-2 shadow-sm py-2.5 text-base font-extrabold active:scale-95 transition-all"><span aria-hidden="true">🗺</span> Toutes les écoles</button></div>';
+        '<button type="button" data-d="-1" class="' + (domaines.length % 2 ? '' : 'col-span-2 ') + 'flex items-center justify-center gap-2 rounded-2xl border-2 shadow-sm py-2.5 text-base font-extrabold active:scale-95 transition-all"><span aria-hidden="true">🗺</span> Toutes les écoles</button></div>';
     ph.querySelectorAll('[data-d]').forEach(b => b.onclick = () => jpoChoisirDomaine(+b.dataset.d));
     // Fiche d'une école : un grand bouton pour revenir, et l'adresse du site à noter (sans lien cliquable : la borne reste sur le site)
     const info = document.getElementById('school-info');
@@ -3514,13 +3543,14 @@ function jpoInstallerCarte() {
 }
 
 function jpoInstallerV2() {
+    jpoNormaliserTypes();
     sousOngletVideo = 'temoignages';          // les témoignages d'abord : plus courts et plus parlants que les forums
     // Libellés en mots simples
     const nom = (id, t) => { const b = document.getElementById('tab-btn-' + id); const n = b && Array.from(b.childNodes).find(x => x.nodeType === 3); if (n) n.nodeValue = t; };
     nom('carte', '🗺 La carte'); nom('videos', '🎬 Les vidéos'); nom('concours', '🏆 Les concours'); nom('stats', '📊 Les chiffres');
     // Carte : points plus gros, choix du domaine, retour guidé
     markers.forEach(m => m.marker.setStyle({ radius: 14, weight: 3 }));
-    jpoInstallerCarte();
+    jpoInstallerCarte();   // (les types sont normalisés plus haut)
     const afficher = afficherEcole;
     afficherEcole = function (ecole) {
         const r = afficher.apply(this, arguments);
